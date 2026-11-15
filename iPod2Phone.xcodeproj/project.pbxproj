@@ -20,6 +20,8 @@
 		A1B000000000000000000011 /* ArtworkSlideshowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000011 /* ArtworkSlideshowView.swift */; };
 		A1B000000000000000000012 /* Menus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000012 /* Menus.swift */; };
 		A1B000000000000000000013 /* IPodViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000013 /* IPodViewController.swift */; };
+		A1B000000000000000000014 /* Screen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000014 /* Screen.swift */; };
+		A1B000000000000000000015 /* CoverFlowScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000015 /* CoverFlowScreen.swift */; };
 		A1B000000000000000000050 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000050 /* LaunchScreen.storyboard */; };
 		A1B000000000000000000051 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000051 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
@@ -38,6 +40,8 @@
 		A1F000000000000000000011 /* ArtworkSlideshowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkSlideshowView.swift; sourceTree = "<group>"; };
 		A1F000000000000000000012 /* Menus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Menus.swift; sourceTree = "<group>"; };
 		A1F000000000000000000013 /* IPodViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPodViewController.swift; sourceTree = "<group>"; };
+		A1F000000000000000000014 /* Screen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screen.swift; sourceTree = "<group>"; };
+		A1F000000000000000000015 /* CoverFlowScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverFlowScreen.swift; sourceTree = "<group>"; };
 		A1F000000000000000000050 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		A1F000000000000000000051 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1F000000000000000000060 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -79,6 +83,8 @@
 				A1F000000000000000000011 /* ArtworkSlideshowView.swift */,
 				A1F000000000000000000012 /* Menus.swift */,
 				A1F000000000000000000013 /* IPodViewController.swift */,
+				A1F000000000000000000014 /* Screen.swift */,
+				A1F000000000000000000015 /* CoverFlowScreen.swift */,
 				A1F000000000000000000050 /* LaunchScreen.storyboard */,
 				A1F000000000000000000051 /* Assets.xcassets */,
 				A1F000000000000000000060 /* Info.plist */,
@@ -177,6 +183,8 @@
 				A1B000000000000000000011 /* ArtworkSlideshowView.swift in Sources */,
 				A1B000000000000000000012 /* Menus.swift in Sources */,
 				A1B000000000000000000013 /* IPodViewController.swift in Sources */,
+				A1B000000000000000000014 /* Screen.swift in Sources */,
+				A1B000000000000000000015 /* CoverFlowScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -229,11 +237,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = iPod2Phone/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.0.1;
+				MARKETING_VERSION = 0.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ipod2phone.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -246,11 +254,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = iPod2Phone/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.0.1;
+				MARKETING_VERSION = 0.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ipod2phone.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

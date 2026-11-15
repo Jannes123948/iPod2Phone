@@ -1,28 +1,37 @@
 import UIKit
 import MediaPlayer
 
-/// "Wird wiedergegeben": Cover mit Spiegelung, Titelinfos, Fortschritt.
-/// Rad drehen = Lautstärke, Mitte drücken = Spulmodus (Rad springt in 5-s-Schritten).
+/// "Wird wiedergegeben": gekipptes Cover mit Spiegelung, Titelinfos, Fortschritt, Seitenpunkte.
+/// Mitte drücken wechselt die Seite: Fortschritt → Spulen → Lautstärke → Liedtext.
 final class NowPlayingScreen: ScreenView {
-    private enum Mode { case progress, volume, scrub }
+    private enum Page: Int, CaseIterable { case progress, scrub, volume, lyrics }
 
     private let volume: VolumeController
-    private var mode: Mode = .progress
+    private var page: Page = .progress
+    private var temporaryVolume = false
+
     private let background = CAGradientLayer()
-    private let indexLabel = UILabel()
     private let titleLabel = UILabel()
     private let artistLabel = UILabel()
     private let albumLabel = UILabel()
+    private let countLabel = UILabel()
     private let elapsedLabel = UILabel()
     private let remainingLabel = UILabel()
+    private let artStage = UIView()
+    private let card = UIView()
     private let artwork = UIImageView()
-    private let placeholder = UILabel()
+    private let placeholder = UIImageView(image: Icons.noteLarge)
     private let reflectionContainer = UIView()
     private let reflection = UIImageView()
     private let reflectionMask = CAGradientLayer()
-    private let bar = ProgressBarView()
+    private let slider = LineSliderView()
     private let speakerLow = UIImageView(image: Icons.image(size: CGSize(width: 12, height: 12), Icons.speaker))
     private let speakerHigh = UIImageView(image: Icons.image(size: CGSize(width: 16, height: 12), Icons.speakerLoud))
+    private let dots = PageDotsView()
+    private let lyricsView = UITextView()
+    private let shuffleButton = ActionButton(image: Icons.shuffleImage)
+    private let repeatButton = ActionButton(image: Icons.repeatImage)
+    private let lyricsButton = ActionButton(image: Icons.quoteImage)
     private var timer: Timer?
     private var resetWork: DispatchWorkItem?
     private var currentItemID: MPMediaEntityPersistentID?
@@ -30,27 +39,16 @@ final class NowPlayingScreen: ScreenView {
     init(volume: VolumeController) {
         self.volume = volume
         super.init(frame: .zero)
-        clipsToBounds = true
-        background.colors = [UIColor.white.cgColor, UIColor(white: 0.87, alpha: 1).cgColor]
-        layer.addSublayer(background)
+        layer.insertSublayer(background, at: 0)
 
-        indexLabel.textColor = Palette.secondaryText
-        titleLabel.textColor = Palette.text
         titleLabel.numberOfLines = 2
-        artistLabel.textColor = Palette.text
-        albumLabel.textColor = Palette.secondaryText
-        elapsedLabel.textColor = Palette.text
-        remainingLabel.textColor = Palette.text
+        countLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .regular)
         remainingLabel.textAlignment = .right
+        elapsedLabel.textAlignment = .left
 
         artwork.contentMode = .scaleAspectFill
         artwork.clipsToBounds = true
-        artwork.backgroundColor = UIColor(white: 0.25, alpha: 1)
-        placeholder.text = "♫"
-        placeholder.textAlignment = .center
-        placeholder.textColor = UIColor(white: 0.6, alpha: 1)
-        artwork.addSubview(placeholder)
-
+        placeholder.contentMode = .center
         reflection.contentMode = .scaleAspectFill
         reflection.clipsToBounds = true
         reflection.transform = CGAffineTransform(scaleX: 1, y: -1)
@@ -58,15 +56,34 @@ final class NowPlayingScreen: ScreenView {
         reflectionContainer.addSubview(reflection)
         reflectionMask.colors = [UIColor(white: 0, alpha: 0.35).cgColor, UIColor.clear.cgColor]
         reflectionContainer.layer.mask = reflectionMask
+        [artwork, placeholder, reflectionContainer].forEach(card.addSubview)
+        artStage.addSubview(card)
 
-        [speakerLow, speakerHigh].forEach {
-            $0.tintColor = Palette.text
-            $0.contentMode = .scaleAspectFit
+        lyricsView.isEditable = false
+        lyricsView.isSelectable = false
+        lyricsView.backgroundColor = .clear
+        lyricsView.isHidden = true
+        lyricsView.textContainerInset = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+
+        [speakerLow, speakerHigh].forEach { $0.contentMode = .scaleAspectFit }
+        dots.count = Page.allCases.count
+
+        [artStage, titleLabel, artistLabel, albumLabel, countLabel, lyricsView,
+         elapsedLabel, slider, remainingLabel, speakerLow, speakerHigh, dots].forEach(addSubview)
+
+        showsToolbar = true
+        lyricsButton.handler = { [weak self] in self?.setPage(.lyrics) }
+        shuffleButton.handler = { [weak self] in
+            Player.shared.toggleShuffle()
+            self?.updateModeButtons()
         }
-
-        [indexLabel, artwork, reflectionContainer, titleLabel, artistLabel, albumLabel,
-         bar, elapsedLabel, remainingLabel, speakerLow, speakerHigh].forEach(addSubview)
-        applyMode()
+        repeatButton.handler = { [weak self] in
+            Player.shared.cycleRepeat()
+            self?.updateModeButtons()
+        }
+        toolbar.setButtons(left: [lyricsButton], right: [shuffleButton, repeatButton])
+        applyPalette()
+        applyPage()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -75,6 +92,7 @@ final class NowPlayingScreen: ScreenView {
 
     override func willAppear() {
         refreshItem()
+        updateModeButtons()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.refreshTime()
@@ -88,15 +106,47 @@ final class NowPlayingScreen: ScreenView {
 
     deinit { timer?.invalidate() }
 
+    override func applyPalette() {
+        super.applyPalette()
+        let p = ScreenPalette.current
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        background.colors = [p.nowPlayingTop.cgColor, p.nowPlayingBottom.cgColor]
+        CATransaction.commit()
+        titleLabel.textColor = p.text
+        artistLabel.textColor = p.secondaryText
+        albumLabel.textColor = p.secondaryText
+        countLabel.textColor = p.secondaryText
+        elapsedLabel.textColor = p.text
+        remainingLabel.textColor = p.text
+        lyricsView.textColor = p.text
+        speakerLow.tintColor = p.text
+        speakerHigh.tintColor = p.text
+        placeholder.tintColor = p.thumbIcon
+        artwork.backgroundColor = artwork.image == nil ? p.thumbBackground : .clear
+        reflection.backgroundColor = artwork.backgroundColor
+        slider.palette = p
+        dots.palette = p
+        updateModeButtons()
+    }
+
+    private func updateModeButtons() {
+        let mp = Player.shared.mp
+        shuffleButton.isActive = mp.shuffleMode == .songs || mp.shuffleMode == .albums
+        repeatButton.isActive = mp.repeatMode == .one || mp.repeatMode == .all
+        repeatButton.alpha = 1
+        lyricsButton.isActive = page == .lyrics
+    }
+
     // MARK: Inhalt
 
     func refreshItem() {
         let player = Player.shared
-        indexLabel.text = player.positionText
         guard let item = player.nowPlayingItem else {
             titleLabel.text = "Keine Wiedergabe"
             artistLabel.text = "Wähle Musik im Menü"
             albumLabel.text = nil
+            lyricsView.text = nil
             setArtwork(nil)
             currentItemID = nil
             refreshTime()
@@ -108,7 +158,10 @@ final class NowPlayingScreen: ScreenView {
         albumLabel.text = item.albumTitle
         if currentItemID != item.persistentID {
             currentItemID = item.persistentID
-            setArtwork(item.artwork?.image(at: CGSize(width: 500, height: 500)))
+            setArtwork(ArtworkCache.image(for: item, size: 500))
+            let lyrics = item.lyrics?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            lyricsView.text = lyrics.isEmpty ? "Kein Liedtext verfügbar." : lyrics
+            lyricsView.setContentOffset(.zero, animated: false)
         }
         refreshTime()
         setNeedsLayout()
@@ -118,18 +171,20 @@ final class NowPlayingScreen: ScreenView {
         artwork.image = image
         reflection.image = image
         placeholder.isHidden = image != nil
-        reflection.backgroundColor = image == nil ? artwork.backgroundColor : nil
+        let p = ScreenPalette.current
+        artwork.backgroundColor = image == nil ? p.thumbBackground : .clear
+        reflection.backgroundColor = artwork.backgroundColor
     }
 
     private func refreshTime() {
         let player = Player.shared
-        indexLabel.text = player.positionText
+        countLabel.text = player.positionText
         let duration = player.duration
         let current = min(player.currentTime, duration)
         elapsedLabel.text = format(current)
         remainingLabel.text = "-" + format(max(0, duration - current))
-        if mode != .volume {
-            bar.progress = duration > 0 ? CGFloat(current / duration) : 0
+        if !(page == .volume || temporaryVolume) {
+            slider.value = duration > 0 ? CGFloat(current / duration) : 0
         }
     }
 
@@ -144,45 +199,65 @@ final class NowPlayingScreen: ScreenView {
     // MARK: Click Wheel
 
     override func wheelRotated(_ delta: Int) {
-        if mode == .scrub {
+        switch page {
+        case .scrub:
             let player = Player.shared
             guard player.duration > 0 else { return }
             player.currentTime = max(0, min(player.duration - 1, player.currentTime + Double(delta) * 5))
             refreshTime()
-            scheduleReset(after: 4)
-        } else {
-            mode = .volume
+        case .lyrics:
+            let maxY = max(0, lyricsView.contentSize.height - lyricsView.bounds.height)
+            let y = max(0, min(maxY, lyricsView.contentOffset.y + CGFloat(delta) * 18))
+            lyricsView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+        case .volume:
             volume.change(by: delta)
-            applyMode()
-            scheduleReset(after: 2)
+            slider.value = CGFloat(volume.volume)
+        case .progress:
+            temporaryVolume = true
+            volume.change(by: delta)
+            applyPage()
+            scheduleVolumeReset()
         }
     }
 
     override func centerPressed() {
-        mode = (mode == .scrub) ? .progress : .scrub
-        applyMode()
-        if mode == .scrub { scheduleReset(after: 4) }
+        let next = Page(rawValue: (page.rawValue + 1) % Page.allCases.count) ?? .progress
+        setPage(next)
     }
 
-    private func scheduleReset(after seconds: TimeInterval) {
+    private func setPage(_ p: Page) {
+        page = (page == p && p == .lyrics) ? .progress : p
+        temporaryVolume = false
+        resetWork?.cancel()
+        applyPage()
+        updateModeButtons()
+    }
+
+    private func scheduleVolumeReset() {
         resetWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.mode = .progress
-            self?.applyMode()
+            self?.temporaryVolume = false
+            self?.applyPage()
         }
         resetWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
     }
 
-    private func applyMode() {
-        let isVolume = mode == .volume
-        elapsedLabel.isHidden = isVolume
-        remainingLabel.isHidden = isVolume
-        speakerLow.isHidden = !isVolume
-        speakerHigh.isHidden = !isVolume
-        bar.showsKnob = mode == .scrub
-        if isVolume {
-            bar.progress = CGFloat(volume.volume)
+    private func applyPage() {
+        let showVolume = page == .volume || temporaryVolume
+        elapsedLabel.isHidden = showVolume
+        remainingLabel.isHidden = showVolume
+        speakerLow.isHidden = !showVolume
+        speakerHigh.isHidden = !showVolume
+        slider.highlighted = page == .scrub
+        slider.showsKnob = !showVolume
+        slider.showsFill = showVolume || page == .scrub
+        dots.current = page.rawValue
+        let lyrics = page == .lyrics
+        lyricsView.isHidden = !lyrics
+        [artStage, titleLabel, artistLabel, albumLabel, countLabel].forEach { $0.isHidden = lyrics }
+        if showVolume {
+            slider.value = CGFloat(volume.volume)
         } else {
             refreshTime()
         }
@@ -193,24 +268,53 @@ final class NowPlayingScreen: ScreenView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let W = bounds.width, H = bounds.height
+        let c = contentRect
+        let W = c.width, H = c.height
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         background.frame = bounds
         CATransaction.commit()
 
-        let small = UIFont.systemFont(ofSize: max(11, round(H * 0.04)), weight: .regular)
-        indexLabel.font = small
-        indexLabel.frame = CGRect(x: W * 0.05, y: H * 0.03, width: W * 0.9, height: H * 0.08)
+        // Unterer Bereich: Seitenpunkte + Fortschritt
+        let dotsH = max(14, round(H * 0.07))
+        dots.frame = CGRect(x: 0, y: c.maxY - dotsH - 2, width: W, height: dotsH)
+        let rowH = max(22, round(H * 0.1))
+        let rowY = dots.frame.minY - rowH
+        let timeFont = UIFont.monospacedDigitSystemFont(ofSize: max(12, round(H * 0.048)), weight: .regular)
+        elapsedLabel.font = timeFont
+        remainingLabel.font = timeFont
+        let labelW = ceil(("-00:00" as NSString).size(withAttributes: [.font: timeFont]).width) + 4
+        let pad = round(W * 0.05)
+        elapsedLabel.frame = CGRect(x: pad, y: rowY, width: labelW, height: rowH)
+        remainingLabel.frame = CGRect(x: W - pad - labelW, y: rowY, width: labelW, height: rowH)
+        let iconH = rowH * 0.5
+        speakerLow.frame = CGRect(x: pad, y: rowY + (rowH - iconH) / 2, width: iconH, height: iconH)
+        speakerHigh.frame = CGRect(x: W - pad - iconH * 1.3, y: rowY + (rowH - iconH) / 2, width: iconH * 1.3, height: iconH)
+        if elapsedLabel.isHidden {
+            slider.frame = CGRect(x: speakerLow.frame.maxX + 10, y: rowY, width: speakerHigh.frame.minX - speakerLow.frame.maxX - 20, height: rowH)
+        } else {
+            slider.frame = CGRect(x: elapsedLabel.frame.maxX + 6, y: rowY, width: remainingLabel.frame.minX - elapsedLabel.frame.maxX - 12, height: rowH)
+        }
 
-        let side = min(W * 0.42, H * 0.5)
-        let artX = W * 0.06, artY = H * 0.14
-        artwork.frame = CGRect(x: artX, y: artY, width: side, height: side)
-        placeholder.frame = artwork.bounds
-        placeholder.font = UIFont.systemFont(ofSize: side * 0.45)
+        // Liedtext
+        lyricsView.frame = CGRect(x: 0, y: c.minY, width: W, height: rowY - c.minY - 4)
+        lyricsView.font = UIFont.systemFont(ofSize: max(13, round(H * 0.05)))
 
-        let reflH = min(side * 0.3, H * 0.8 - (artY + side) - 6)
-        reflectionContainer.frame = CGRect(x: artX, y: artY + side + 1, width: side, height: max(0, reflH))
+        // Cover (gekippt) + Spiegelung
+        let available = rowY - c.minY
+        let side = round(min(W * 0.4, available * 0.62))
+        let artX = round(W * 0.06)
+        let artY = c.minY + round(available * 0.1)
+        artStage.frame = CGRect(x: artX, y: artY, width: side, height: side * 1.4)
+        var persp = CATransform3DIdentity
+        persp.m34 = -1 / (side * 3)
+        artStage.layer.sublayerTransform = persp
+        card.layer.transform = CATransform3DIdentity
+        card.frame = artStage.bounds
+        card.layer.transform = CATransform3DMakeRotation(0.42, 0, 1, 0)
+        artwork.frame = CGRect(x: 0, y: 0, width: side, height: side)
+        placeholder.frame = artwork.frame
+        reflectionContainer.frame = CGRect(x: 0, y: side + 1, width: side, height: side * 0.4 - 1)
         reflection.bounds = CGRect(x: 0, y: 0, width: side, height: side)
         reflection.center = CGPoint(x: side / 2, y: side / 2)
         CATransaction.begin()
@@ -218,92 +322,106 @@ final class NowPlayingScreen: ScreenView {
         reflectionMask.frame = reflectionContainer.bounds
         CATransaction.commit()
 
-        let textX = artX + side + W * 0.05
-        let textW = W - textX - W * 0.04
-        titleLabel.font = UIFont.systemFont(ofSize: max(13, round(H * 0.052)), weight: .bold)
-        artistLabel.font = UIFont.systemFont(ofSize: max(12, round(H * 0.045)), weight: .regular)
+        // Text rechts
+        let textX = artX + side + round(W * 0.07)
+        let textW = W - textX - pad
+        titleLabel.font = UIFont.systemFont(ofSize: max(14, round(H * 0.06)), weight: .bold)
+        artistLabel.font = UIFont.systemFont(ofSize: max(12, round(H * 0.05)), weight: .regular)
         albumLabel.font = artistLabel.font
+        countLabel.font = UIFont.monospacedDigitSystemFont(ofSize: max(12, round(H * 0.05)), weight: .regular)
         let fit = CGSize(width: textW, height: .greatestFiniteMagnitude)
-        let th = min(titleLabel.sizeThatFits(fit).height, titleLabel.font.lineHeight * 2.2)
-        let ah = artistLabel.font.lineHeight
-        let gap = H * 0.015
-        let total = th + gap + ah + gap + ah
+        let th = min(ceil(titleLabel.sizeThatFits(fit).height), ceil(titleLabel.font.lineHeight * 2.2))
+        let lh = ceil(artistLabel.font.lineHeight)
+        let gap = round(H * 0.012)
+        let total = th + gap + lh + lh + gap * 3 + lh
         var y = artY + (side - total) / 2
-        titleLabel.frame = CGRect(x: textX, y: y, width: textW, height: th)
-        y += th + gap
-        artistLabel.frame = CGRect(x: textX, y: y, width: textW, height: ah)
-        y += ah + gap
-        albumLabel.frame = CGRect(x: textX, y: y, width: textW, height: ah)
-
-        let barH = max(9, round(H * 0.035))
-        let barY = H * 0.8
-        if mode == .volume {
-            let iconH = barH * 1.4
-            speakerLow.frame = CGRect(x: W * 0.05, y: barY + barH / 2 - iconH / 2, width: iconH, height: iconH)
-            speakerHigh.frame = CGRect(x: W * 0.95 - iconH * 1.3, y: barY + barH / 2 - iconH / 2, width: iconH * 1.3, height: iconH)
-            bar.frame = CGRect(x: speakerLow.frame.maxX + 8, y: barY, width: speakerHigh.frame.minX - speakerLow.frame.maxX - 16, height: barH)
-        } else {
-            bar.frame = CGRect(x: W * 0.05, y: barY, width: W * 0.9, height: barH)
-        }
-        elapsedLabel.font = UIFont.monospacedDigitSystemFont(ofSize: max(11, round(H * 0.042)), weight: .medium)
-        remainingLabel.font = elapsedLabel.font
-        let labelY = bar.frame.maxY + 3
-        elapsedLabel.frame = CGRect(x: W * 0.05, y: labelY, width: W * 0.4, height: H - labelY - 2)
-        remainingLabel.frame = CGRect(x: W * 0.55, y: labelY, width: W * 0.4, height: H - labelY - 2)
-        elapsedLabel.frame.size.height = min(elapsedLabel.frame.height, elapsedLabel.font.lineHeight + 4)
-        remainingLabel.frame.size.height = elapsedLabel.frame.height
+        titleLabel.frame = CGRect(x: textX, y: y, width: textW, height: th); y += th + gap
+        artistLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh); y += lh
+        albumLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh); y += lh + gap * 3
+        countLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh)
     }
 }
 
-/// Glänzender iPod-Fortschrittsbalken.
-final class ProgressBarView: UIView {
-    var progress: CGFloat = 0 { didSet { setNeedsLayout() } }
-    var showsKnob = false {
-        didSet {
-            knob.isHidden = !showsKnob
-            setNeedsLayout()
-        }
-    }
+/// Dünne Linie mit rundem Knopf (Fortschritt / Lautstärke).
+final class LineSliderView: UIView {
+    var value: CGFloat = 0 { didSet { setNeedsLayout() } }
+    var showsKnob = true { didSet { setNeedsLayout() } }
+    var showsFill = false { didSet { setNeedsLayout() } }
+    var highlighted = false { didSet { setNeedsLayout() } }
+    var palette: ScreenPalette = .dark { didSet { setNeedsLayout() } }
 
-    private let track = CAGradientLayer()
-    private let fill = CAGradientLayer()
-    private let knob = CAShapeLayer()
+    private let track = CALayer()
+    private let fill = CALayer()
+    private let knob = CALayer()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        track.colors = [UIColor(white: 0.80, alpha: 1).cgColor, UIColor(white: 0.97, alpha: 1).cgColor]
-        track.borderColor = UIColor(white: 0.55, alpha: 1).cgColor
-        track.borderWidth = 0.5
-        track.masksToBounds = true
-        fill.colors = [Palette.selectionTop.cgColor, Palette.selectionBottom.cgColor]
-        track.addSublayer(fill)
-        layer.addSublayer(track)
-        knob.fillColor = UIColor(white: 0.2, alpha: 1).cgColor
-        knob.strokeColor = UIColor.white.cgColor
-        knob.lineWidth = 1
-        knob.isHidden = true
-        layer.addSublayer(knob)
+        [track, fill, knob].forEach(layer.addSublayer)
+        knob.shadowColor = UIColor.black.cgColor
+        knob.shadowOpacity = 0.35
+        knob.shadowRadius = 2
+        knob.shadowOffset = CGSize(width: 0, height: 1)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let p = max(0, min(1, progress.isFinite ? progress : 0))
+        let v = max(0, min(1, value.isFinite ? value : 0))
+        let lineH: CGFloat = highlighted ? 5 : 3.5
+        let y = bounds.midY - lineH / 2
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        track.frame = bounds
-        track.cornerRadius = bounds.height / 2
-        fill.frame = CGRect(x: 0, y: 0, width: bounds.width * p, height: bounds.height)
-        let s = bounds.height * 0.95
-        let x = bounds.width * p
-        let path = UIBezierPath()
-        path.move(to: CGPoint(x: x, y: bounds.midY - s))
-        path.addLine(to: CGPoint(x: x + s * 0.7, y: bounds.midY))
-        path.addLine(to: CGPoint(x: x, y: bounds.midY + s))
-        path.addLine(to: CGPoint(x: x - s * 0.7, y: bounds.midY))
-        path.close()
-        knob.path = path.cgPath
+        track.frame = CGRect(x: 0, y: y, width: bounds.width, height: lineH)
+        track.cornerRadius = lineH / 2
+        track.backgroundColor = palette.track.cgColor
+        fill.isHidden = !showsFill
+        fill.frame = CGRect(x: 0, y: y, width: bounds.width * v, height: lineH)
+        fill.cornerRadius = lineH / 2
+        fill.backgroundColor = Palette.accent.cgColor
+        let d: CGFloat = highlighted ? min(bounds.height, 20) : min(bounds.height, 16)
+        knob.isHidden = !showsKnob
+        knob.frame = CGRect(x: bounds.width * v - d / 2, y: bounds.midY - d / 2, width: d, height: d)
+        knob.cornerRadius = d / 2
+        knob.backgroundColor = (highlighted ? Palette.accent : UIColor.white).cgColor
+        CATransaction.commit()
+    }
+}
+
+final class PageDotsView: UIView {
+    var count = 4 { didSet { rebuild() } }
+    var current = 0 { didSet { recolor() } }
+    var palette: ScreenPalette = .dark { didSet { recolor() } }
+    private var dots: [CALayer] = []
+
+    private func rebuild() {
+        dots.forEach { $0.removeFromSuperlayer() }
+        dots = (0..<count).map { _ in CALayer() }
+        dots.forEach(layer.addSublayer)
+        recolor()
+        setNeedsLayout()
+    }
+
+    private func recolor() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (i, d) in dots.enumerated() {
+            d.backgroundColor = (i == current ? palette.text : palette.track).cgColor
+        }
+        CATransaction.commit()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let d: CGFloat = 7, spacing: CGFloat = 19
+        let total = CGFloat(count - 1) * spacing
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (i, dot) in dots.enumerated() {
+            let x = bounds.midX - total / 2 + CGFloat(i) * spacing
+            dot.frame = CGRect(x: x - d / 2, y: bounds.midY - d / 2, width: d, height: d)
+            dot.cornerRadius = d / 2
+        }
         CATransaction.commit()
     }
 }

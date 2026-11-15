@@ -1,54 +1,149 @@
 import UIKit
 import AudioToolbox
 
-enum CaseStyle: String {
-    case silver, black
+enum ScreenStyle: String, CaseIterable {
+    case auto, light, dark
+
+    var name: String {
+        switch self {
+        case .auto: return "Automatisch"
+        case .light: return "Hell"
+        case .dark: return "Dunkel"
+        }
+    }
 }
 
 enum Settings {
     private static let defaults = UserDefaults.standard
+    private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
+                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
             "clickSound": true,
             "haptics": true,
-            "caseStyle": CaseStyle.silver.rawValue
+            "deviceColor": DeviceColor.black.rawValue,
+            "wheelColor": WheelColor.auto.rawValue,
+            "accentColor": AccentColor.blue.rawValue,
+            "caseFinish": CaseFinish.classic.rawValue,
+            "screenStyle": ScreenStyle.auto.rawValue,
+            "hideCloud": false,
+            "albumsCoverFlow": true
         ])
     }
 
+    static func reset() {
+        keys.forEach { defaults.removeObject(forKey: $0) }
+    }
+
+    private static func bool(_ key: String) -> Bool { return defaults.bool(forKey: key) }
+
+    private static func value<T: RawRepresentable>(_ key: String, _ fallback: T) -> T where T.RawValue == String {
+        return T(rawValue: defaults.string(forKey: key) ?? "") ?? fallback
+    }
+
     static var clickSound: Bool {
-        get { return defaults.bool(forKey: "clickSound") }
+        get { return bool("clickSound") }
         set { defaults.set(newValue, forKey: "clickSound") }
     }
 
     static var haptics: Bool {
-        get { return defaults.bool(forKey: "haptics") }
+        get { return bool("haptics") }
         set { defaults.set(newValue, forKey: "haptics") }
     }
 
-    static var caseStyle: CaseStyle {
-        get { return CaseStyle(rawValue: defaults.string(forKey: "caseStyle") ?? "") ?? .silver }
-        set { defaults.set(newValue.rawValue, forKey: "caseStyle") }
+    static var hideCloud: Bool {
+        get { return bool("hideCloud") }
+        set { defaults.set(newValue, forKey: "hideCloud") }
+    }
+
+    static var albumsCoverFlow: Bool {
+        get { return bool("albumsCoverFlow") }
+        set { defaults.set(newValue, forKey: "albumsCoverFlow") }
+    }
+
+    static var deviceColor: DeviceColor {
+        get { return value("deviceColor", DeviceColor.black) }
+        set { defaults.set(newValue.rawValue, forKey: "deviceColor") }
+    }
+
+    static var wheelColor: WheelColor {
+        get { return value("wheelColor", WheelColor.auto) }
+        set { defaults.set(newValue.rawValue, forKey: "wheelColor") }
+    }
+
+    static var accentColor: AccentColor {
+        get { return value("accentColor", AccentColor.blue) }
+        set { defaults.set(newValue.rawValue, forKey: "accentColor") }
+    }
+
+    static var caseFinish: CaseFinish {
+        get { return value("caseFinish", CaseFinish.classic) }
+        set { defaults.set(newValue.rawValue, forKey: "caseFinish") }
+    }
+
+    static var screenStyle: ScreenStyle {
+        get { return value("screenStyle", ScreenStyle.auto) }
+        set { defaults.set(newValue.rawValue, forKey: "screenStyle") }
+    }
+
+    static var version: String {
+        return Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
 }
 
-/// Klick-Geräusch + Haptik für das Click Wheel.
+/// Klick-Geräusch + Vibration für das Click Wheel.
+/// Taptic Engine gibt es erst ab iPhone 7 – ältere Geräte bekommen einen Fallback.
 enum Feedback {
+    private enum Engine { case taptic, peekPop, legacy }
+
     private static let selection = UISelectionFeedbackGenerator()
-    private static let impact = UIImpactFeedbackGenerator(style: .light)
+    private static let impact = UIImpactFeedbackGenerator(style: .medium)
+
+    static let modelIdentifier: String = {
+        var info = utsname()
+        uname(&info)
+        return withUnsafePointer(to: &info.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+        }
+    }()
+
+    private static let engine: Engine = {
+        let id = modelIdentifier
+        guard id.hasPrefix("iPhone"),
+              let majorText = id.dropFirst("iPhone".count).split(separator: ",").first,
+              let major = Int(majorText) else { return .taptic }
+        if major >= 9 { return .taptic }                              // iPhone 7 und neuer
+        if id == "iPhone8,1" || id == "iPhone8,2" { return .peekPop }  // iPhone 6s / 6s Plus
+        return .legacy                                                 // iPhone 6, SE, 5s …
+    }()
 
     static func tick() {
         if Settings.haptics {
-            selection.selectionChanged()
-            selection.prepare()
+            switch engine {
+            case .taptic:
+                selection.selectionChanged()
+                selection.prepare()
+            case .peekPop:
+                AudioServicesPlaySystemSound(1519)
+            case .legacy:
+                break // normale Vibration ist für jeden Rad-Schritt zu lang
+            }
         }
         if Settings.clickSound { AudioServicesPlaySystemSound(1104) }
     }
 
     static func press() {
         if Settings.haptics {
-            impact.impactOccurred()
-            impact.prepare()
+            switch engine {
+            case .taptic:
+                impact.impactOccurred()
+                impact.prepare()
+            case .peekPop:
+                AudioServicesPlaySystemSound(1520)
+            case .legacy:
+                AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+            }
         }
         if Settings.clickSound { AudioServicesPlaySystemSound(1104) }
     }

@@ -61,7 +61,7 @@ final class Player {
     var positionText: String? {
         let idx = mp.indexOfNowPlayingItem
         guard nowPlayingItem != nil, idx != NSNotFound, queueCount > 0, idx < queueCount else { return nil }
-        return "\(idx + 1) von \(queueCount)"
+        return "\(idx + 1) / \(queueCount)"
     }
 
     // MARK: Zufall / Wiederholen
@@ -72,6 +72,10 @@ final class Player {
         case .albums: return "Alben"
         default: return "Aus"
         }
+    }
+
+    func toggleShuffle() {
+        mp.shuffleMode = (mp.shuffleMode == .songs || mp.shuffleMode == .albums) ? .off : .songs
     }
 
     func cycleShuffle() {

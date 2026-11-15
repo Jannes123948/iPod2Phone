@@ -25,19 +25,12 @@ final class StatusBarView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        gradient.colors = [Palette.statusTop.cgColor, Palette.statusBottom.cgColor]
         layer.addSublayer(gradient)
-        separator.backgroundColor = UIColor(white: 0.55, alpha: 1).cgColor
         layer.addSublayer(separator)
-
-        titleLabel.textColor = Palette.text
         titleLabel.adjustsFontSizeToFitWidth = true
         titleLabel.minimumScaleFactor = 0.65
-        timeLabel.textColor = Palette.text
         timeLabel.textAlignment = .center
         speakerView.image = StatusBarView.speakerImage
-        speakerView.tintColor = Palette.text
-        stateView.tintColor = Palette.text
         stateView.contentMode = .scaleAspectFit
         speakerView.contentMode = .scaleAspectFit
         [titleLabel, timeLabel, speakerView, stateView, battery].forEach(addSubview)
@@ -50,6 +43,7 @@ final class StatusBarView: UIView {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             self?.updateTime()
         }
+        applyPalette()
         updateTime()
         updateBattery()
         updatePlaybackState()
@@ -58,6 +52,20 @@ final class StatusBarView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     deinit { timer?.invalidate() }
+
+    func applyPalette() {
+        let p = ScreenPalette.current
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.colors = [p.statusTop.cgColor, p.statusBottom.cgColor]
+        separator.backgroundColor = p.separator.cgColor
+        CATransaction.commit()
+        titleLabel.textColor = p.statusText
+        timeLabel.textColor = p.statusText
+        speakerView.tintColor = p.statusText
+        stateView.tintColor = p.statusText
+        battery.color = p.statusText
+    }
 
     func updatePlaybackState() {
         switch Player.shared.mp.playbackState {
@@ -92,8 +100,7 @@ final class StatusBarView: UIView {
         separator.frame = CGRect(x: 0, y: h - 0.5, width: w, height: 0.5)
         CATransaction.commit()
 
-        let font = UIFont.systemFont(ofSize: round(h * 0.62), weight: .regular)
-        titleLabel.font = font
+        titleLabel.font = UIFont.systemFont(ofSize: round(h * 0.62), weight: .regular)
         timeLabel.font = UIFont.monospacedDigitSystemFont(ofSize: round(h * 0.62), weight: .regular)
 
         let pad = round(h * 0.45)
@@ -112,6 +119,7 @@ final class StatusBarView: UIView {
 final class BatteryView: UIView {
     var level: CGFloat = 1 { didSet { setNeedsDisplay() } }
     var charging = false { didSet { setNeedsDisplay() } }
+    var color: UIColor = .black { didSet { setNeedsDisplay() } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -126,18 +134,18 @@ final class BatteryView: UIView {
         let body = CGRect(x: 0.75, y: 0.75, width: bounds.width - nubW - 1.5, height: bounds.height - 1.5)
         let outline = UIBezierPath(roundedRect: body, cornerRadius: bounds.height * 0.2)
         outline.lineWidth = 1.5
-        Palette.text.setStroke()
+        color.setStroke()
         outline.stroke()
 
-        Palette.text.setFill()
+        color.setFill()
         UIBezierPath(roundedRect: CGRect(x: body.maxX + 0.5, y: bounds.height * 0.3, width: nubW, height: bounds.height * 0.4),
                      cornerRadius: 1).fill()
 
         let inner = body.insetBy(dx: 2.5, dy: 2.5)
         let fill = CGRect(x: inner.minX, y: inner.minY, width: inner.width * max(0.05, min(1, level)), height: inner.height)
-        let color: UIColor = charging ? UIColor(red: 0.2, green: 0.7, blue: 0.2, alpha: 1)
-            : (level < 0.2 ? UIColor(red: 0.85, green: 0.15, blue: 0.1, alpha: 1) : Palette.text)
-        color.setFill()
+        let fillColor: UIColor = charging ? UIColor(red: 0.2, green: 0.75, blue: 0.25, alpha: 1)
+            : (level < 0.2 ? UIColor(red: 0.9, green: 0.2, blue: 0.15, alpha: 1) : color)
+        fillColor.setFill()
         UIBezierPath(roundedRect: fill, cornerRadius: 1).fill()
     }
 }

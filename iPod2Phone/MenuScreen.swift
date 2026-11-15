@@ -1,84 +1,113 @@
 import UIKit
+import MediaPlayer
 
-/// Basisklasse für alles, was im iPod-Bildschirm angezeigt wird.
-class ScreenView: UIView {
-    weak var host: IPodViewController?
-    var title: String { return "" }
-
-    func wheelRotated(_ delta: Int) {}
-    func centerPressed() {}
-    func willAppear() {}
-    func didDisappear() {}
+enum Accessory {
+    case none
+    case chevron
+    case toggle(() -> Bool)
+    case check(() -> Bool)
 }
 
+/// Ein Listeneintrag. Wird per Builder-Methoden konfiguriert:
+/// `MenuItem("Alben").withArtwork(item).onSelect { $0.push(...) }`
 struct MenuItem {
     var title: String
+    var subtitle: String?
     var detail: (() -> String?)?
-    var showsChevron: Bool
-    var enabled: Bool
+    var accessory: Accessory = .chevron
+    var enabled = true
+    var pinned = false
+    var isCloud = false
+    var songID: MPMediaEntityPersistentID?
+    var artworkItem: MPMediaItem?
+    var icon: UIImage?
     var action: ((IPodViewController) -> Void)?
 
-    init(_ title: String,
-         chevron: Bool = true,
-         enabled: Bool = true,
-         action: ((IPodViewController) -> Void)? = nil) {
+    init(_ title: String) {
         self.title = title
-        self.detail = nil
-        self.showsChevron = chevron
-        self.enabled = enabled
-        self.action = action
     }
 
-    init(_ title: String,
-         detail: @escaping () -> String?,
-         chevron: Bool = true,
-         action: ((IPodViewController) -> Void)? = nil) {
-        self.title = title
-        self.detail = detail
-        self.showsChevron = chevron
-        self.enabled = true
-        self.action = action
-    }
+    func withSubtitle(_ s: String?) -> MenuItem { var c = self; c.subtitle = s; return c }
+    func withDetail(_ d: @escaping () -> String?) -> MenuItem { var c = self; c.detail = d; return c }
+    func withAccessory(_ a: Accessory) -> MenuItem { var c = self; c.accessory = a; return c }
+    func withArtwork(_ item: MPMediaItem?) -> MenuItem { var c = self; c.artworkItem = item; return c }
+    func withIcon(_ img: UIImage) -> MenuItem { var c = self; c.icon = img; return c }
+    func asCloud(_ cloud: Bool) -> MenuItem { var c = self; c.isCloud = cloud; return c }
+    func asSong(_ id: MPMediaEntityPersistentID) -> MenuItem { var c = self; c.songID = id; return c }
+    func asPinned() -> MenuItem { var c = self; c.pinned = true; return c }
+    func asDisabled() -> MenuItem { var c = self; c.enabled = false; c.accessory = .none; return c }
+    func onSelect(_ a: @escaping (IPodViewController) -> Void) -> MenuItem { var c = self; c.action = a; return c }
 }
 
-/// Eine iPod-Liste mit blauer Auswahlleiste. Optional mit Seitenbereich (Cover im Hauptmenü).
+/// Eine iPod-Liste mit farbigem Auswahlbalken.
 final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
     /// Liste bei jedem Erscheinen neu laden (Hauptmenü, Einstellungen).
     var reloadsOnAppear = false
-    var rowsVisible: CGFloat = 7
 
     private let screenTitle: String
     private let provider: () -> [MenuItem]
     private let sidePanel: UIView?
+    private let showsThumbnails: Bool
     private var items: [MenuItem] = []
     private var selectedIndex = 0
     private var loaded = false
+    private var descending = false
     private let tableView = UITableView(frame: .zero, style: .plain)
     private var lastStep: CFTimeInterval = 0
     private var streak = 0
 
-    init(title: String, sidePanel: UIView? = nil, provider: @escaping () -> [MenuItem]) {
+    init(title: String,
+         sidePanel: UIView? = nil,
+         thumbnails: Bool = false,
+         toolbar: Bool = true,
+         sortable: Bool = false,
+         extraButtons: [ActionButton] = [],
+         provider: @escaping () -> [MenuItem]) {
         self.screenTitle = title
         self.provider = provider
         self.sidePanel = sidePanel
+        self.showsThumbnails = thumbnails
         super.init(frame: .zero)
-        backgroundColor = .white
-        clipsToBounds = true
 
         tableView.dataSource = self
         tableView.delegate = self
         tableView.separatorStyle = .none
-        tableView.backgroundColor = .white
         tableView.estimatedRowHeight = 0
         tableView.contentInsetAdjustmentBehavior = .never
+        tableView.indicatorStyle = .default
         tableView.register(MenuCell.self, forCellReuseIdentifier: "cell")
         addSubview(tableView)
         if let side = sidePanel { addSubview(side) }
+
+        showsToolbar = toolbar
+        var right = extraButtons
+        if sortable {
+            let sort = ActionButton(image: Icons.sortImage)
+            sort.handler = { [weak self, weak sort] in
+                guard let self = self else { return }
+                self.descending.toggle()
+                sort?.isActive = self.descending
+                self.selectedIndex = 0
+                self.reload()
+            }
+            right.append(sort)
+        }
+        self.toolbar.setButtons(right: right)
+        applyPalette()
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     override var title: String { return screenTitle }
+
+    override func applyPalette() {
+        super.applyPalette()
+        let p = ScreenPalette.current
+        backgroundColor = p.background
+        tableView.backgroundColor = p.background
+        tableView.indicatorStyle = p.isDark ? .white : .black
+        tableView.reloadData()
+    }
 
     override func willAppear() {
         if let side = sidePanel, side.superview !== self { addSubview(side) }
@@ -91,10 +120,12 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
 
     func reload() {
         let previousTitle = items.indices.contains(selectedIndex) ? items[selectedIndex].title : nil
-        items = provider()
-        if items.isEmpty {
-            items = [MenuItem("Keine Einträge", chevron: false, enabled: false)]
+        var list = provider()
+        if descending {
+            let pinned = list.filter { $0.pinned }
+            list = pinned + list.filter { !$0.pinned }.reversed()
         }
+        items = list.isEmpty ? [MenuItem("Keine Einträge").asDisabled()] : list
         if let t = previousTitle, let i = items.firstIndex(where: { $0.title == t }) {
             selectedIndex = i
         }
@@ -108,15 +139,17 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        let c = contentRect
         if let side = sidePanel {
-            let w = round(bounds.width / 2)
-            tableView.frame = CGRect(x: 0, y: 0, width: w, height: bounds.height)
-            side.frame = CGRect(x: w, y: 0, width: bounds.width - w, height: bounds.height)
+            let w = round(c.width / 2)
+            tableView.frame = CGRect(x: c.minX, y: c.minY, width: w, height: c.height)
+            side.frame = CGRect(x: c.minX + w, y: c.minY, width: c.width - w, height: c.height)
         } else {
-            tableView.frame = bounds
+            tableView.frame = c
         }
-        let rh = max(28, floor(bounds.height / rowsVisible))
-        if bounds.height > 0, tableView.rowHeight != rh {
+        let rowsVisible: CGFloat = showsToolbar ? 6.6 : 7.2
+        let rh = max(30, floor(c.height / rowsVisible))
+        if c.height > 0, tableView.rowHeight != rh {
             tableView.rowHeight = rh
             tableView.reloadData()
             scrollToSelection()
@@ -155,9 +188,8 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
     private func activate(_ i: Int) {
         guard items.indices.contains(i), items[i].enabled, let host = host else { return }
         items[i].action?(host)
-        if items.indices.contains(i) {
-            tableView.reloadRows(at: [IndexPath(row: i, section: 0)], with: .none)
-        }
+        // Werte (z. B. Schalter, Häkchen) aktualisieren.
+        tableView.reloadData()
     }
 
     // MARK: Table
@@ -168,7 +200,8 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "cell", for: indexPath) as! MenuCell
-        cell.configure(items[indexPath.row], row: indexPath.row, current: indexPath.row == selectedIndex)
+        cell.configure(items[indexPath.row], row: indexPath.row, current: indexPath.row == selectedIndex,
+                       thumbnails: showsThumbnails)
         return cell
     }
 
@@ -180,37 +213,94 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
 }
 
 final class MenuCell: UITableViewCell {
+    private enum Slot { case none, artwork, icon }
+
     private let label = UILabel()
+    private let subLabel = UILabel()
     private let detail = UILabel()
     private let chevron = UIImageView(image: Icons.chevronImage)
+    private let thumb = UIImageView()
+    private let cloud = UIImageView(image: Icons.cloudImage)
+    private let playing = UIImageView(image: Icons.speakerSmall)
+    private let check = UIImageView(image: Icons.checkImage)
+    private let toggle = UISwitch()
     private let gradient = CAGradientLayer()
     private var current = false
     private var stripe = false
-    private var enabled = true
-    private var showsChevron = true
+    private var item = MenuItem("")
+    private var slot: Slot = .none
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .none
-        gradient.colors = [Palette.selectionTop.cgColor, Palette.selectionBottom.cgColor]
         contentView.layer.insertSublayer(gradient, at: 0)
-        label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = 0.8
         label.lineBreakMode = .byTruncatingTail
+        subLabel.lineBreakMode = .byTruncatingTail
         detail.textAlignment = .right
-        chevron.contentMode = .scaleAspectFit
-        [label, detail, chevron].forEach(contentView.addSubview)
+        thumb.clipsToBounds = true
+        [chevron, cloud, playing, check].forEach { $0.contentMode = .scaleAspectFit }
+        toggle.isUserInteractionEnabled = false
+        toggle.transform = CGAffineTransform(scaleX: 0.8, y: 0.8)
+        [thumb, label, subLabel, detail, chevron, cloud, playing, check, toggle].forEach(contentView.addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(_ item: MenuItem, row: Int, current: Bool) {
-        label.text = item.title
-        detail.text = item.detail?()
-        stripe = row % 2 == 1
-        enabled = item.enabled
-        showsChevron = item.showsChevron
+    func configure(_ item: MenuItem, row: Int, current: Bool, thumbnails: Bool) {
+        self.item = item
         self.current = current
+        stripe = row % 2 == 1
+        if item.icon != nil {
+            slot = .icon
+        } else if thumbnails && !item.pinned {
+            slot = .artwork
+        } else if thumbnails {
+            slot = .icon
+        } else {
+            slot = .none
+        }
+
+        label.text = item.title
+        subLabel.text = item.subtitle
+        detail.text = item.detail?()
+
+        switch slot {
+        case .artwork:
+            if let img = ArtworkCache.image(for: item.artworkItem, size: 150) {
+                thumb.image = img
+                thumb.contentMode = .scaleAspectFill
+                thumb.tag = 1
+            } else {
+                thumb.image = Icons.noteImage
+                thumb.contentMode = .center
+                thumb.tag = 0
+            }
+        case .icon:
+            thumb.image = item.icon
+            thumb.contentMode = .center
+            thumb.tag = 2
+        case .none:
+            thumb.image = nil
+        }
+
+        var showChevron = false, showToggle = false, showCheck = false
+        switch item.accessory {
+        case .none: break
+        case .chevron: showChevron = true
+        case .toggle(let isOn):
+            showToggle = true
+            toggle.isOn = isOn()
+        case .check(let isOn):
+            showCheck = isOn()
+        }
+        chevron.isHidden = !showChevron
+        toggle.isHidden = !showToggle
+        check.isHidden = !showCheck
+        let isPlaying = item.songID != nil && item.songID == Player.shared.nowPlayingItem?.persistentID
+        playing.isHidden = !isPlaying
+        cloud.isHidden = !item.isCloud || isPlaying
+        thumb.isHidden = slot == .none
+        subLabel.isHidden = item.subtitle == nil
         apply()
         setNeedsLayout()
     }
@@ -218,44 +308,102 @@ final class MenuCell: UITableViewCell {
     func setCurrent(_ c: Bool) {
         current = c
         apply()
+        setNeedsLayout()
     }
 
     private func apply() {
+        let p = ScreenPalette.current
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        gradient.colors = [Palette.selectionTop.cgColor, Palette.selectionBottom.cgColor]
         gradient.isHidden = !current
         CATransaction.commit()
-        contentView.backgroundColor = stripe ? Palette.rowOdd : Palette.rowEven
-        label.textColor = current ? .white : (enabled ? Palette.text : Palette.secondaryText)
-        detail.textColor = current ? .white : Palette.secondaryText
-        chevron.tintColor = current ? .white : Palette.chevron
-        chevron.isHidden = !showsChevron
+        contentView.backgroundColor = stripe ? p.rowOdd : p.rowEven
+        let fg: UIColor = current ? .white : p.text
+        label.textColor = item.enabled ? fg : p.secondaryText
+        subLabel.textColor = current ? UIColor(white: 1, alpha: 0.9) : p.secondaryText
+        detail.textColor = current ? .white : p.secondaryText
+        chevron.tintColor = current ? .white : p.chevron
+        cloud.tintColor = current ? .white : p.secondaryText
+        playing.tintColor = current ? .white : Palette.accent
+        check.tintColor = current ? .white : Palette.accent
+        toggle.onTintColor = Palette.accent
+        toggle.tintColor = p.switchOff
+        toggle.backgroundColor = p.switchOff
+        toggle.layer.cornerRadius = 16
+        switch thumb.tag {
+        case 0:
+            thumb.backgroundColor = p.thumbBackground
+            thumb.tintColor = p.thumbIcon
+        case 2:
+            thumb.backgroundColor = .clear
+            thumb.tintColor = current ? .white : p.secondaryText
+        default:
+            thumb.backgroundColor = .clear
+        }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let b = contentView.bounds
+        let h = b.height
+        let thumbW = slot == .none ? 0 : h
+
+        thumb.frame = CGRect(x: 0, y: 0, width: thumbW, height: h)
+
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        gradient.frame = b
+        // Bei Covern beginnt der Auswahlbalken erst rechts vom Bild.
+        let gx: CGFloat = slot == .artwork ? thumbW : 0
+        gradient.frame = CGRect(x: gx, y: 0, width: b.width - gx, height: h)
         CATransaction.commit()
 
-        let h = b.height
-        let fontSize = round(h * 0.40)
-        label.font = UIFont.systemFont(ofSize: fontSize, weight: .medium)
-        detail.font = UIFont.systemFont(ofSize: round(fontSize * 0.85), weight: .regular)
+        let fontSize = round(h * 0.38)
+        let hasSub = item.subtitle != nil
+        label.font = UIFont.systemFont(ofSize: hasSub ? round(fontSize * 0.92) : fontSize, weight: .medium)
+        subLabel.font = UIFont.systemFont(ofSize: round(fontSize * 0.72), weight: .regular)
+        detail.font = UIFont.systemFont(ofSize: round(fontSize * 0.78), weight: .regular)
 
         let pad = round(h * 0.3)
-        let chevW: CGFloat = 9, chevH: CGFloat = 15
-        chevron.frame = CGRect(x: b.width - pad - chevW, y: (h - chevH) / 2, width: chevW, height: chevH)
-        var right = showsChevron ? chevron.frame.minX - 6 : b.width - pad
+        var right = b.width - pad
+        if !chevron.isHidden {
+            chevron.frame = CGRect(x: right - 9, y: (h - 15) / 2, width: 9, height: 15)
+            right = chevron.frame.minX - 8
+        }
+        if !toggle.isHidden {
+            let s = toggle.frame.size
+            toggle.center = CGPoint(x: right - s.width / 2, y: h / 2)
+            right = toggle.frame.minX - 8
+        }
+        if !check.isHidden {
+            check.frame = CGRect(x: right - 16, y: (h - 13) / 2, width: 16, height: 13)
+            right = check.frame.minX - 8
+        }
+        if !playing.isHidden {
+            playing.frame = CGRect(x: right - 16, y: (h - 16) / 2, width: 16, height: 16)
+            right = playing.frame.minX - 8
+        }
+        if !cloud.isHidden {
+            cloud.frame = CGRect(x: right - 20, y: (h - 14) / 2, width: 20, height: 14)
+            right = cloud.frame.minX - 6
+        }
         if let d = detail.text, !d.isEmpty {
-            let w = min(b.width * 0.45, detail.sizeThatFits(CGSize(width: b.width, height: h)).width)
+            let w = min(b.width * 0.42, ceil(detail.sizeThatFits(CGSize(width: b.width, height: h)).width))
             detail.frame = CGRect(x: right - w, y: 0, width: w, height: h)
             right = detail.frame.minX - 6
         } else {
             detail.frame = .zero
         }
-        label.frame = CGRect(x: pad, y: 0, width: max(0, right - pad), height: h)
+
+        let textX = thumbW + pad
+        let textW = max(0, right - textX)
+        if hasSub {
+            let lh = label.font.lineHeight, sh = subLabel.font.lineHeight
+            let top = (h - lh - sh) / 2
+            label.frame = CGRect(x: textX, y: top, width: textW, height: lh)
+            subLabel.frame = CGRect(x: textX, y: top + lh, width: textW, height: sh)
+        } else {
+            label.frame = CGRect(x: textX, y: 0, width: textW, height: h)
+        }
     }
 }

@@ -88,6 +88,7 @@ final class IPodViewController: UIViewController {
         }
     }
 
+    /// Gehäuse, Rad, Bildschirm und Systemfarbe neu anwenden (sofort sichtbar).
     func applyTheme() {
         let theme = Theme.current
         CATransaction.begin()
@@ -96,7 +97,33 @@ final class IPodViewController: UIViewController {
         body.locations = theme.bodyLocations
         CATransaction.commit()
         bezel.backgroundColor = theme.bezel
+        view.backgroundColor = theme.bodyColors.last
         wheel.theme = theme
+        screen.backgroundColor = ScreenPalette.current.background
+        statusBar.applyPalette()
+        stack.forEach { $0.applyPalette() }
+    }
+
+    /// Obersten Bildschirm ersetzen (z. B. Alben: Cover Flow ↔ Liste).
+    func replaceTop(with s: ScreenView) {
+        guard !animating, let old = stack.popLast() else { return }
+        s.host = self
+        stack.append(s)
+        s.frame = content.bounds
+        s.alpha = 0
+        content.addSubview(s)
+        s.willAppear()
+        s.layoutIfNeeded()
+        statusBar.title = s.title
+        animating = true
+        UIView.animate(withDuration: 0.2, animations: {
+            s.alpha = 1
+            old.alpha = 0
+        }, completion: { _ in
+            old.removeFromSuperview()
+            old.didDisappear()
+            self.animating = false
+        })
     }
 
     // MARK: Layout
