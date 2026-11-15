@@ -17,9 +17,11 @@ jobs:
 
       - name: Xcode auswählen (Xcode 16 unterstützt noch iOS 12 als Ziel)
         run: |
-          XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | tail -n1 || true)
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_16.*.app 2>/dev/null | sort -t. -k2 -n | tail -n1 || true)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
 
       - name: Build (unsigniert)
         run: |
@@ -28,8 +30,9 @@ jobs:
             -configuration Release -sdk iphoneos \
             IPHONEOS_DEPLOYMENT_TARGET=12.0 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tee build.log | grep -E "error:|warning: .*deprecated|BUILD" || true
-          test -d build/Release-iphoneos/iPod2Phone.app
+            build > build.log 2>&1 || true
+          grep -E "error:|BUILD" build.log || true
+          test -f build/Release-iphoneos/iPod2Phone.app/iPod2Phone
 
       - name: Build-Log bei Fehler
         if: failure()
