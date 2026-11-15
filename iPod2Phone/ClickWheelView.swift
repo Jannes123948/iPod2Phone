@@ -1,0 +1,226 @@
+import UIKit
+
+/// Das Click Wheel: Drehen zum Scrollen, Tippen auf MENU / ⏮ / ⏭ / ⏯ / Mitte.
+/// ⏮ / ⏭ gedrückt halten = spulen.
+final class ClickWheelView: UIView {
+    enum Button { case menu, next, previous, playPause, center }
+
+    var onRotate: ((Int) -> Void)?
+    var onPress: ((Button) -> Void)?
+    var onHoldBegan: ((Button) -> Void)?
+    var onHoldEnded: ((Button) -> Void)?
+
+    var theme: Theme = .silver { didSet { applyTheme() } }
+
+    private let ring = CAShapeLayer()
+    private let centerButton = CAGradientLayer()
+    private let centerMask = CAShapeLayer()
+    private let centerRim = CAShapeLayer()
+    private let centerPressOverlay = CAShapeLayer()
+    private let menuLabel = UILabel()
+    private let nextIcon = CAShapeLayer()
+    private let prevIcon = CAShapeLayer()
+    private let playIcon = CAShapeLayer()
+
+    /// Winkel pro Scroll-Schritt (≈ 20 Klicks pro Umdrehung).
+    private let stepAngle: CGFloat = .pi / 10
+    private var lastAngle: CGFloat = 0
+    private var accumulated: CGFloat = 0
+    private var travelled: CGFloat = 0
+    private var activeButton: Button?
+    private var holdTimer: Timer?
+    private var holding = false
+    private var touchInCenter = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isMultipleTouchEnabled = false
+
+        ring.shadowColor = UIColor.black.cgColor
+        ring.shadowOffset = CGSize(width: 0, height: 2)
+        ring.shadowRadius = 6
+        layer.addSublayer(ring)
+
+        centerButton.mask = centerMask
+        layer.addSublayer(centerButton)
+        centerRim.fillColor = UIColor.clear.cgColor
+        centerRim.lineWidth = 1
+        layer.addSublayer(centerRim)
+        centerPressOverlay.fillColor = UIColor(white: 0, alpha: 0.12).cgColor
+        centerPressOverlay.opacity = 0
+        layer.addSublayer(centerPressOverlay)
+
+        menuLabel.text = "MENU"
+        menuLabel.textAlignment = .center
+        addSubview(menuLabel)
+        [nextIcon, prevIcon, playIcon].forEach { layer.addSublayer($0) }
+        applyTheme()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private var radius: CGFloat { return min(bounds.width, bounds.height) / 2 }
+    private var centerRadius: CGFloat { return radius * 0.35 }
+    private var mid: CGPoint { return CGPoint(x: bounds.midX, y: bounds.midY) }
+
+    private func applyTheme() {
+        ring.fillColor = theme.wheel.cgColor
+        ring.shadowOpacity = theme.wheelShadowOpacity
+        centerButton.colors = [theme.centerTop.cgColor, theme.centerBottom.cgColor]
+        centerRim.strokeColor = theme.centerRim.cgColor
+        menuLabel.textColor = theme.wheelLabel
+        [nextIcon, prevIcon, playIcon].forEach { $0.fillColor = theme.wheelLabel.cgColor }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let r = radius
+        let c = mid
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+
+        let ringRect = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
+        ring.frame = bounds
+        ring.path = UIBezierPath(ovalIn: ringRect).cgPath
+        ring.shadowPath = ring.path
+
+        let cr = centerRadius
+        let centerRect = CGRect(x: c.x - cr, y: c.y - cr, width: 2 * cr, height: 2 * cr)
+        centerButton.frame = centerRect
+        centerMask.frame = centerButton.bounds
+        centerMask.path = UIBezierPath(ovalIn: centerButton.bounds).cgPath
+        centerRim.frame = bounds
+        centerRim.path = UIBezierPath(ovalIn: centerRect.insetBy(dx: 0.5, dy: 0.5)).cgPath
+        centerPressOverlay.frame = bounds
+        centerPressOverlay.path = UIBezierPath(ovalIn: centerRect).cgPath
+
+        let iconW = r * 0.21, iconH = r * 0.105
+        let iconRect = CGRect(x: 0, y: 0, width: iconW, height: iconH)
+        for (shape, path, pos) in [
+            (nextIcon, Icons.next(in: iconRect), CGPoint(x: c.x + r * 0.77, y: c.y)),
+            (prevIcon, Icons.previous(in: iconRect), CGPoint(x: c.x - r * 0.77, y: c.y)),
+            (playIcon, Icons.playPause(in: iconRect), CGPoint(x: c.x, y: c.y + r * 0.77))
+        ] {
+            shape.bounds = iconRect
+            shape.position = pos
+            shape.path = path.cgPath
+        }
+        CATransaction.commit()
+
+        menuLabel.font = UIFont.systemFont(ofSize: round(r * 0.135), weight: .bold)
+        menuLabel.sizeToFit()
+        menuLabel.center = CGPoint(x: c.x, y: c.y - r * 0.75)
+    }
+
+    // MARK: Touch-Handling
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        return distance(point) <= radius
+    }
+
+    private func distance(_ p: CGPoint) -> CGFloat {
+        return hypot(p.x - mid.x, p.y - mid.y)
+    }
+
+    private func angle(_ p: CGPoint) -> CGFloat {
+        return atan2(p.y - mid.y, p.x - mid.x)
+    }
+
+    private func button(at p: CGPoint) -> Button {
+        let deg = angle(p) * 180 / .pi
+        switch deg {
+        case -135 ..< -45: return .menu
+        case -45 ..< 45: return .next
+        case 45 ..< 135: return .playPause
+        default: return .previous
+        }
+    }
+
+    private func setCenterPressed(_ pressed: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        centerPressOverlay.opacity = pressed ? 1 : 0
+        CATransaction.commit()
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let t = touches.first else { return }
+        let p = t.location(in: self)
+        travelled = 0
+        accumulated = 0
+        holding = false
+        holdTimer?.invalidate()
+
+        if distance(p) <= centerRadius {
+            touchInCenter = true
+            activeButton = .center
+            setCenterPressed(true)
+            return
+        }
+        touchInCenter = false
+        lastAngle = angle(p)
+        let b = button(at: p)
+        activeButton = b
+        if b == .next || b == .previous {
+            holdTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in
+                guard let self = self, let b = self.activeButton else { return }
+                self.holding = true
+                self.onHoldBegan?(b)
+            }
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard !touchInCenter, !holding, let t = touches.first else { return }
+        let p = t.location(in: self)
+        // Zu nah an der Mitte ist der Winkel instabil.
+        guard distance(p) > centerRadius * 0.6 else { return }
+        let a = angle(p)
+        var delta = a - lastAngle
+        if delta > .pi { delta -= 2 * .pi } else if delta < -.pi { delta += 2 * .pi }
+        lastAngle = a
+        travelled += abs(delta)
+        if travelled > 0.2 {
+            holdTimer?.invalidate()
+            holdTimer = nil
+        }
+        accumulated += delta
+        var steps = 0
+        while accumulated >= stepAngle { steps += 1; accumulated -= stepAngle }
+        while accumulated <= -stepAngle { steps -= 1; accumulated += stepAngle }
+        if steps != 0 { onRotate?(steps) }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        if touchInCenter {
+            setCenterPressed(false)
+            if let t = touches.first, distance(t.location(in: self)) <= centerRadius * 1.3 {
+                onPress?(.center)
+            }
+        } else if holding {
+            if let b = activeButton { onHoldEnded?(b) }
+        } else if travelled < 0.2, let b = activeButton {
+            onPress?(b)
+        }
+        reset()
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        if holding, let b = activeButton { onHoldEnded?(b) }
+        setCenterPressed(false)
+        reset()
+    }
+
+    private func reset() {
+        activeButton = nil
+        holding = false
+        touchInCenter = false
+        travelled = 0
+        accumulated = 0
+    }
+}

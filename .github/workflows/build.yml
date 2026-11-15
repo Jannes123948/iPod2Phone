@@ -1,0 +1,60 @@
+name: Build iOS 12 IPA
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode auswählen (Xcode 16 unterstützt noch iOS 12 als Ziel)
+        run: |
+          XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | tail -n1 || true)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcodebuild -version
+
+      - name: Build (unsigniert)
+        run: |
+          set -o pipefail
+          xcodebuild -project iPod2Phone.xcodeproj -target iPod2Phone \
+            -configuration Release -sdk iphoneos \
+            IPHONEOS_DEPLOYMENT_TARGET=12.0 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee build.log | grep -E "error:|warning: .*deprecated|BUILD" || true
+          test -d build/Release-iphoneos/iPod2Phone.app
+
+      - name: Build-Log bei Fehler
+        if: failure()
+        run: |
+          grep -n -B2 -A6 "error:" build.log | head -200 || true
+          tail -60 build.log
+
+      - name: IPA packen
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/iPod2Phone.app Payload/
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" Payload/iPod2Phone.app/Info.plist
+          zip -qry iPod2Phone.ipa Payload
+          ls -lh iPod2Phone.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPod2Phone-ipa
+          path: iPod2Phone.ipa
+
+      - name: Release erstellen
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa \
+            --title "iPod2Phone $GITHUB_REF_NAME" \
+            --notes "Unsignierte IPA für iOS 12+. Installation z. B. mit Sideloadly oder AltStore (signiert mit deiner Apple-ID)."

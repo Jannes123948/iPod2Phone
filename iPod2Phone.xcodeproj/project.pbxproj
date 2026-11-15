@@ -1,0 +1,285 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A1B000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000001 /* AppDelegate.swift */; };
+		A1B000000000000000000002 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000002 /* Settings.swift */; };
+		A1B000000000000000000003 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000003 /* Theme.swift */; };
+		A1B000000000000000000004 /* Icons.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000004 /* Icons.swift */; };
+		A1B000000000000000000005 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000005 /* Player.swift */; };
+		A1B000000000000000000006 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000006 /* Library.swift */; };
+		A1B000000000000000000007 /* StatusBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000007 /* StatusBarView.swift */; };
+		A1B000000000000000000008 /* ClickWheelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000008 /* ClickWheelView.swift */; };
+		A1B000000000000000000009 /* MenuScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000009 /* MenuScreen.swift */; };
+		A1B000000000000000000010 /* NowPlayingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000010 /* NowPlayingScreen.swift */; };
+		A1B000000000000000000011 /* ArtworkSlideshowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000011 /* ArtworkSlideshowView.swift */; };
+		A1B000000000000000000012 /* Menus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000012 /* Menus.swift */; };
+		A1B000000000000000000013 /* IPodViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000013 /* IPodViewController.swift */; };
+		A1B000000000000000000050 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000050 /* LaunchScreen.storyboard */; };
+		A1B000000000000000000051 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000051 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A1F000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A1F000000000000000000002 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		A1F000000000000000000003 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		A1F000000000000000000004 /* Icons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Icons.swift; sourceTree = "<group>"; };
+		A1F000000000000000000005 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
+		A1F000000000000000000006 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		A1F000000000000000000007 /* StatusBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarView.swift; sourceTree = "<group>"; };
+		A1F000000000000000000008 /* ClickWheelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickWheelView.swift; sourceTree = "<group>"; };
+		A1F000000000000000000009 /* MenuScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuScreen.swift; sourceTree = "<group>"; };
+		A1F000000000000000000010 /* NowPlayingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingScreen.swift; sourceTree = "<group>"; };
+		A1F000000000000000000011 /* ArtworkSlideshowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkSlideshowView.swift; sourceTree = "<group>"; };
+		A1F000000000000000000012 /* Menus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Menus.swift; sourceTree = "<group>"; };
+		A1F000000000000000000013 /* IPodViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPodViewController.swift; sourceTree = "<group>"; };
+		A1F000000000000000000050 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		A1F000000000000000000051 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1F000000000000000000060 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1F000000000000000000070 /* iPod2Phone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iPod2Phone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A1E000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A1C000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A1C000000000000000000002 /* iPod2Phone */,
+				A1C000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A1C000000000000000000002 /* iPod2Phone */ = {
+			isa = PBXGroup;
+			children = (
+				A1F000000000000000000001 /* AppDelegate.swift */,
+				A1F000000000000000000002 /* Settings.swift */,
+				A1F000000000000000000003 /* Theme.swift */,
+				A1F000000000000000000004 /* Icons.swift */,
+				A1F000000000000000000005 /* Player.swift */,
+				A1F000000000000000000006 /* Library.swift */,
+				A1F000000000000000000007 /* StatusBarView.swift */,
+				A1F000000000000000000008 /* ClickWheelView.swift */,
+				A1F000000000000000000009 /* MenuScreen.swift */,
+				A1F000000000000000000010 /* NowPlayingScreen.swift */,
+				A1F000000000000000000011 /* ArtworkSlideshowView.swift */,
+				A1F000000000000000000012 /* Menus.swift */,
+				A1F000000000000000000013 /* IPodViewController.swift */,
+				A1F000000000000000000050 /* LaunchScreen.storyboard */,
+				A1F000000000000000000051 /* Assets.xcassets */,
+				A1F000000000000000000060 /* Info.plist */,
+			);
+			path = iPod2Phone;
+			sourceTree = "<group>";
+		};
+		A1C000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A1F000000000000000000070 /* iPod2Phone.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A1D000000000000000000002 /* iPod2Phone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1E000000000000000000011 /* Build configuration list for PBXNativeTarget "iPod2Phone" */;
+			buildPhases = (
+				A1E000000000000000000001 /* Sources */,
+				A1E000000000000000000003 /* Frameworks */,
+				A1E000000000000000000002 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = iPod2Phone;
+			productName = iPod2Phone;
+			productReference = A1F000000000000000000070 /* iPod2Phone.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A1D000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					A1D000000000000000000002 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = A1E000000000000000000010 /* Build configuration list for PBXProject "iPod2Phone" */;
+			compatibilityVersion = "Xcode 12.0";
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				de,
+				Base,
+			);
+			mainGroup = A1C000000000000000000001;
+			productRefGroup = A1C000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A1D000000000000000000002 /* iPod2Phone */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A1E000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B000000000000000000050 /* LaunchScreen.storyboard in Resources */,
+				A1B000000000000000000051 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A1E000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B000000000000000000001 /* AppDelegate.swift in Sources */,
+				A1B000000000000000000002 /* Settings.swift in Sources */,
+				A1B000000000000000000003 /* Theme.swift in Sources */,
+				A1B000000000000000000004 /* Icons.swift in Sources */,
+				A1B000000000000000000005 /* Player.swift in Sources */,
+				A1B000000000000000000006 /* Library.swift in Sources */,
+				A1B000000000000000000007 /* StatusBarView.swift in Sources */,
+				A1B000000000000000000008 /* ClickWheelView.swift in Sources */,
+				A1B000000000000000000009 /* MenuScreen.swift in Sources */,
+				A1B000000000000000000010 /* NowPlayingScreen.swift in Sources */,
+				A1B000000000000000000011 /* ArtworkSlideshowView.swift in Sources */,
+				A1B000000000000000000012 /* Menus.swift in Sources */,
+				A1B000000000000000000013 /* IPodViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A1E000000000000000000020 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_BITCODE = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A1E000000000000000000021 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_BITCODE = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A1E000000000000000000022 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = iPod2Phone/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ipod2phone.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A1E000000000000000000023 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = iPod2Phone/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ipod2phone.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A1E000000000000000000010 /* Build configuration list for PBXProject "iPod2Phone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1E000000000000000000020 /* Debug */,
+				A1E000000000000000000021 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1E000000000000000000011 /* Build configuration list for PBXNativeTarget "iPod2Phone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1E000000000000000000022 /* Debug */,
+				A1E000000000000000000023 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A1D000000000000000000001 /* Project object */;
+}

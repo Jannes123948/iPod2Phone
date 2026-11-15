@@ -1,0 +1,128 @@
+import MediaPlayer
+
+/// Steuert die Wiedergabe über den System-Musikplayer (Apple Music / Musik-App).
+/// Läuft dadurch auch im Hintergrund weiter und erscheint im Kontrollzentrum.
+final class Player {
+    static let shared = Player()
+
+    let mp = MPMusicPlayerController.systemMusicPlayer
+    /// Länge der zuletzt von uns gesetzten Warteschlange (0 = unbekannt).
+    private(set) var queueCount = 0
+
+    private init() {
+        mp.beginGeneratingPlaybackNotifications()
+    }
+
+    var nowPlayingItem: MPMediaItem? { return mp.nowPlayingItem }
+    var isPlaying: Bool { return mp.playbackState == .playing }
+
+    func play(_ items: [MPMediaItem], startAt index: Int?, shuffle: Bool = false) {
+        guard !items.isEmpty else { return }
+        if shuffle { mp.shuffleMode = .songs }
+        mp.setQueue(with: MPMediaItemCollection(items: items))
+        queueCount = items.count
+        if let i = index, items.indices.contains(i) {
+            mp.nowPlayingItem = items[i]
+        } else if shuffle, let random = items.randomElement() {
+            mp.nowPlayingItem = random
+        }
+        mp.play()
+    }
+
+    func shuffleAll() {
+        play(Library.songs(), startAt: nil, shuffle: true)
+    }
+
+    func togglePlay() {
+        if isPlaying { mp.pause() } else { mp.play() }
+    }
+
+    func next() { mp.skipToNextItem() }
+
+    func previous() {
+        if mp.currentPlaybackTime > 3 {
+            mp.skipToBeginning()
+        } else {
+            mp.skipToPreviousItem()
+        }
+    }
+
+    var currentTime: TimeInterval {
+        get {
+            let t = mp.currentPlaybackTime
+            return t.isNaN ? 0 : t
+        }
+        set { mp.currentPlaybackTime = newValue }
+    }
+
+    var duration: TimeInterval { return nowPlayingItem?.playbackDuration ?? 0 }
+
+    /// "3 von 12" – nur wenn bekannt.
+    var positionText: String? {
+        let idx = mp.indexOfNowPlayingItem
+        guard nowPlayingItem != nil, idx != NSNotFound, queueCount > 0, idx < queueCount else { return nil }
+        return "\(idx + 1) von \(queueCount)"
+    }
+
+    // MARK: Zufall / Wiederholen
+
+    var shuffleText: String {
+        switch mp.shuffleMode {
+        case .songs: return "Titel"
+        case .albums: return "Alben"
+        default: return "Aus"
+        }
+    }
+
+    func cycleShuffle() {
+        switch mp.shuffleMode {
+        case .songs: mp.shuffleMode = .albums
+        case .albums: mp.shuffleMode = .off
+        default: mp.shuffleMode = .songs
+        }
+    }
+
+    var repeatText: String {
+        switch mp.repeatMode {
+        case .one: return "Eins"
+        case .all: return "Alle"
+        default: return "Aus"
+        }
+    }
+
+    func cycleRepeat() {
+        switch mp.repeatMode {
+        case .one: mp.repeatMode = .all
+        case .all: mp.repeatMode = .none
+        default: mp.repeatMode = .one
+        }
+    }
+}
+
+/// Lautstärke über einen versteckten MPVolumeView-Slider (unterdrückt auch das System-HUD).
+final class VolumeController {
+    let volumeView = MPVolumeView(frame: CGRect(x: -1000, y: -1000, width: 120, height: 40))
+
+    init() {
+        volumeView.alpha = 0.01
+        volumeView.isUserInteractionEnabled = false
+        volumeView.showsRouteButton = false
+    }
+
+    private var slider: UISlider? {
+        return volumeView.subviews.compactMap { $0 as? UISlider }.first
+    }
+
+    var volume: Float {
+        get { return slider?.value ?? AVAudioSession.sharedInstance().outputVolume }
+        set {
+            guard let s = slider else { return }
+            s.value = max(0, min(1, newValue))
+            s.sendActions(for: .valueChanged)
+        }
+    }
+
+    func change(by steps: Int) {
+        volume += Float(steps) / 32
+    }
+}

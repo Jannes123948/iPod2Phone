@@ -1,0 +1,112 @@
+import UIKit
+import MediaPlayer
+
+/// Rechte Hälfte des Hauptmenüs: aktuelles Cover bzw. Diashow der Album-Cover mit langsamem Zoom.
+final class ArtworkSlideshowView: UIView {
+    private let first = UIImageView()
+    private let second = UIImageView()
+    private lazy var front: UIImageView = first
+    private let placeholder = UILabel()
+    private var timer: Timer?
+    private var pool: [MPMediaItemArtwork] = []
+    private var poolLoaded = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor(white: 0.12, alpha: 1)
+        clipsToBounds = true
+        placeholder.text = "♫"
+        placeholder.textAlignment = .center
+        placeholder.textColor = UIColor(white: 0.45, alpha: 1)
+        addSubview(placeholder)
+        for iv in [first, second] {
+            iv.contentMode = .scaleAspectFill
+            iv.clipsToBounds = true
+            iv.alpha = 0
+            addSubview(iv)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            start()
+        } else {
+            timer?.invalidate()
+            timer = nil
+        }
+    }
+
+    func resetPool() {
+        poolLoaded = false
+        pool = []
+    }
+
+    func nowPlayingChanged() {
+        guard window != nil else { return }
+        start()
+    }
+
+    private func start() {
+        timer?.invalidate()
+        showNext()
+        timer = Timer.scheduledTimer(withTimeInterval: 9, repeats: true) { [weak self] _ in
+            self?.showNext()
+        }
+    }
+
+    private func nextImage() -> UIImage? {
+        let size = CGSize(width: 600, height: 600)
+        if let img = Player.shared.nowPlayingItem?.artwork?.image(at: size) { return img }
+        if !poolLoaded {
+            pool = Library.artworkPool()
+            poolLoaded = true
+        }
+        for _ in 0..<5 {
+            if let img = pool.randomElement()?.image(at: size) { return img }
+        }
+        return nil
+    }
+
+    private func showNext() {
+        guard bounds.width > 0 else { return }
+        guard let img = nextImage() else {
+            first.alpha = 0
+            second.alpha = 0
+            return
+        }
+        let back = (front === first) ? second : first
+        let old = front
+        back.layer.removeAllAnimations()
+        back.transform = .identity
+        back.bounds = bounds
+        back.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        back.image = img
+        back.alpha = 0
+        bringSubviewToFront(back)
+
+        UIView.animate(withDuration: 1.0, animations: {
+            back.alpha = 1
+        }, completion: { _ in
+            if old !== self.front { old.alpha = 0 }
+        })
+        let dx = CGFloat.random(in: -0.06...0.06) * bounds.width
+        let dy = CGFloat.random(in: -0.06...0.06) * bounds.height
+        UIView.animate(withDuration: 10, delay: 0, options: [.curveLinear, .allowUserInteraction], animations: {
+            back.transform = CGAffineTransform(scaleX: 1.18, y: 1.18).translatedBy(x: dx, y: dy)
+        }, completion: nil)
+        front = back
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        placeholder.frame = bounds
+        placeholder.font = UIFont.systemFont(ofSize: bounds.width * 0.4)
+        for iv in [first, second] where iv.transform == .identity {
+            iv.bounds = bounds
+            iv.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        }
+    }
+}

@@ -1,0 +1,232 @@
+import UIKit
+import MediaPlayer
+
+/// Das komplette Gerät: Gehäuse, Bildschirm mit Navigations-Stack und Click Wheel.
+final class IPodViewController: UIViewController {
+    private let body = CAGradientLayer()
+    private let bezel = UIView()
+    private let screen = UIView()
+    private let statusBar = StatusBarView()
+    private let content = UIView()
+    private let wheel = ClickWheelView()
+    private let slideshow = ArtworkSlideshowView()
+    let volume = VolumeController()
+
+    private var stack: [ScreenView] = []
+    private var animating = false
+
+    override var prefersStatusBarHidden: Bool { return true }
+    override var prefersHomeIndicatorAutoHidden: Bool { return true }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { return .portrait }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(white: 0.6, alpha: 1)
+        view.layer.addSublayer(body)
+        view.addSubview(volume.volumeView)
+
+        bezel.layer.cornerRadius = 10
+        screen.layer.cornerRadius = 3
+        screen.clipsToBounds = true
+        screen.backgroundColor = .white
+        content.clipsToBounds = true
+        screen.addSubview(content)
+        screen.addSubview(statusBar)
+        bezel.addSubview(screen)
+        view.addSubview(bezel)
+        view.addSubview(wheel)
+
+        let swipeBack = UISwipeGestureRecognizer(target: self, action: #selector(swipedBack))
+        swipeBack.direction = .right
+        screen.addGestureRecognizer(swipeBack)
+
+        setupWheel()
+        applyTheme()
+
+        let nc = NotificationCenter.default
+        let mp = Player.shared.mp
+        nc.addObserver(self, selector: #selector(nowPlayingChanged),
+                       name: .MPMusicPlayerControllerNowPlayingItemDidChange, object: mp)
+        nc.addObserver(self, selector: #selector(playbackStateChanged),
+                       name: .MPMusicPlayerControllerPlaybackStateDidChange, object: mp)
+        nc.addObserver(self, selector: #selector(appBecameActive),
+                       name: UIApplication.didBecomeActiveNotification, object: nil)
+
+        push(Menus.main(slideshow: slideshow), animated: false)
+
+        Library.requestAccess { [weak self] _ in
+            self?.libraryAccessChanged()
+        }
+    }
+
+    private func setupWheel() {
+        wheel.onRotate = { [weak self] steps in
+            Feedback.tick()
+            self?.stack.last?.wheelRotated(steps)
+        }
+        wheel.onPress = { [weak self] button in
+            Feedback.press()
+            guard let self = self else { return }
+            switch button {
+            case .menu: self.pop()
+            case .center: self.stack.last?.centerPressed()
+            case .playPause: Player.shared.togglePlay()
+            case .next: Player.shared.next()
+            case .previous: Player.shared.previous()
+            }
+        }
+        wheel.onHoldBegan = { button in
+            Feedback.press()
+            if button == .next {
+                Player.shared.mp.beginSeekingForward()
+            } else if button == .previous {
+                Player.shared.mp.beginSeekingBackward()
+            }
+        }
+        wheel.onHoldEnded = { _ in
+            Player.shared.mp.endSeeking()
+        }
+    }
+
+    func applyTheme() {
+        let theme = Theme.current
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        body.colors = theme.bodyColors.map { $0.cgColor }
+        body.locations = theme.bodyLocations
+        CATransaction.commit()
+        bezel.backgroundColor = theme.bezel
+        wheel.theme = theme
+    }
+
+    // MARK: Layout
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let W = view.bounds.width, H = view.bounds.height
+        let safe = view.safeAreaInsets
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        body.frame = view.bounds
+        CATransaction.commit()
+
+        let sideMargin = round(W * 0.043)
+        let top = safe.top > 20 ? safe.top : 20
+        let bottom = max(safe.bottom, 10)
+        let available = H - top - bottom
+        let bezelW = W - 2 * sideMargin
+        let bezelH = round(min(bezelW * 1.14, available * 0.53))
+        bezel.frame = CGRect(x: sideMargin, y: top, width: bezelW, height: bezelH)
+
+        let border: CGFloat = 5
+        screen.frame = bezel.bounds.insetBy(dx: border, dy: border)
+        let barH = max(20, round(screen.bounds.height * 0.064))
+        statusBar.frame = CGRect(x: 0, y: 0, width: screen.bounds.width, height: barH)
+        content.frame = CGRect(x: 0, y: barH, width: screen.bounds.width, height: screen.bounds.height - barH)
+        if !animating {
+            stack.last?.frame = content.bounds
+        }
+
+        let wheelTop = bezel.frame.maxY
+        let wheelAreaH = H - bottom - wheelTop
+        let d = round(min(W * 0.70, wheelAreaH * 0.86))
+        wheel.frame = CGRect(x: (W - d) / 2, y: wheelTop + (wheelAreaH - d) / 2, width: d, height: d)
+    }
+
+    // MARK: Navigation
+
+    func push(_ s: ScreenView, animated: Bool = true) {
+        guard !animating else { return }
+        s.host = self
+        let old = stack.last
+        stack.append(s)
+        s.frame = content.bounds
+        content.addSubview(s)
+        s.willAppear()
+        s.layoutIfNeeded()
+        statusBar.title = s.title
+
+        guard animated, let previous = old else {
+            old?.removeFromSuperview()
+            old?.didDisappear()
+            return
+        }
+        let w = content.bounds.width
+        s.transform = CGAffineTransform(translationX: w, y: 0)
+        animating = true
+        UIView.animate(withDuration: 0.22, delay: 0, options: .curveEaseOut, animations: {
+            s.transform = .identity
+            previous.transform = CGAffineTransform(translationX: -w, y: 0)
+        }, completion: { _ in
+            previous.removeFromSuperview()
+            previous.transform = .identity
+            previous.didDisappear()
+            self.animating = false
+        })
+    }
+
+    func pop() {
+        guard !animating, stack.count > 1 else { return }
+        let old = stack.removeLast()
+        guard let s = stack.last else { return }
+        s.transform = .identity
+        s.frame = content.bounds
+        content.insertSubview(s, belowSubview: old)
+        s.willAppear()
+        s.layoutIfNeeded()
+        statusBar.title = s.title
+
+        let w = content.bounds.width
+        s.transform = CGAffineTransform(translationX: -w, y: 0)
+        animating = true
+        UIView.animate(withDuration: 0.22, delay: 0, options: .curveEaseOut, animations: {
+            s.transform = .identity
+            old.transform = CGAffineTransform(translationX: w, y: 0)
+        }, completion: { _ in
+            old.removeFromSuperview()
+            old.didDisappear()
+            self.animating = false
+        })
+    }
+
+    func showNowPlaying() {
+        if stack.last is NowPlayingScreen { return }
+        push(NowPlayingScreen(volume: volume))
+    }
+
+    @objc private func swipedBack() {
+        Feedback.press()
+        pop()
+    }
+
+    // MARK: Ereignisse
+
+    func libraryAccessChanged() {
+        slideshow.resetPool()
+        if stack.count == 1 { stack.first?.willAppear() }
+        slideshow.nowPlayingChanged()
+    }
+
+    @objc private func nowPlayingChanged() {
+        statusBar.updatePlaybackState()
+        slideshow.nowPlayingChanged()
+        if let np = stack.last as? NowPlayingScreen {
+            np.refreshItem()
+        } else if stack.count == 1 {
+            stack.first?.willAppear()
+        }
+    }
+
+    @objc private func playbackStateChanged() {
+        statusBar.updatePlaybackState()
+    }
+
+    @objc private func appBecameActive() {
+        statusBar.updatePlaybackState()
+        if let np = stack.last as? NowPlayingScreen {
+            np.refreshItem()
+        } else if stack.count == 1 {
+            stack.first?.willAppear()
+        }
+    }
+}

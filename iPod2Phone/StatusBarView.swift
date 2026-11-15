@@ -1,0 +1,143 @@
+import UIKit
+import MediaPlayer
+
+/// Die iPod-Statusleiste: Titel links, Uhrzeit in der Mitte, Lautsprecher/Wiedergabe/Akku rechts.
+final class StatusBarView: UIView {
+    var title: String = "" { didSet { titleLabel.text = title } }
+
+    private let titleLabel = UILabel()
+    private let timeLabel = UILabel()
+    private let speakerView = UIImageView()
+    private let stateView = UIImageView()
+    private let battery = BatteryView()
+    private let gradient = CAGradientLayer()
+    private let separator = CALayer()
+    private var timer: Timer?
+    private let formatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
+    private static let playImage = Icons.image(size: CGSize(width: 10, height: 12), Icons.play)
+    private static let pauseImage = Icons.image(size: CGSize(width: 10, height: 12), Icons.pause)
+    private static let speakerImage = Icons.image(size: CGSize(width: 12, height: 12), Icons.speaker)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        gradient.colors = [Palette.statusTop.cgColor, Palette.statusBottom.cgColor]
+        layer.addSublayer(gradient)
+        separator.backgroundColor = UIColor(white: 0.55, alpha: 1).cgColor
+        layer.addSublayer(separator)
+
+        titleLabel.textColor = Palette.text
+        titleLabel.adjustsFontSizeToFitWidth = true
+        titleLabel.minimumScaleFactor = 0.65
+        timeLabel.textColor = Palette.text
+        timeLabel.textAlignment = .center
+        speakerView.image = StatusBarView.speakerImage
+        speakerView.tintColor = Palette.text
+        stateView.tintColor = Palette.text
+        stateView.contentMode = .scaleAspectFit
+        speakerView.contentMode = .scaleAspectFit
+        [titleLabel, timeLabel, speakerView, stateView, battery].forEach(addSubview)
+
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        NotificationCenter.default.addObserver(self, selector: #selector(updateBattery),
+                                               name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateBattery),
+                                               name: UIDevice.batteryStateDidChangeNotification, object: nil)
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            self?.updateTime()
+        }
+        updateTime()
+        updateBattery()
+        updatePlaybackState()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    deinit { timer?.invalidate() }
+
+    func updatePlaybackState() {
+        switch Player.shared.mp.playbackState {
+        case .playing, .seekingForward, .seekingBackward:
+            stateView.image = StatusBarView.playImage
+            stateView.isHidden = false
+        case .paused, .interrupted:
+            stateView.image = StatusBarView.pauseImage
+            stateView.isHidden = false
+        default:
+            stateView.isHidden = true
+        }
+    }
+
+    private func updateTime() {
+        timeLabel.text = formatter.string(from: Date())
+    }
+
+    @objc private func updateBattery() {
+        let level = UIDevice.current.batteryLevel
+        battery.level = level < 0 ? 1 : CGFloat(level)
+        battery.charging = UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let h = bounds.height
+        let w = bounds.width
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.frame = bounds
+        separator.frame = CGRect(x: 0, y: h - 0.5, width: w, height: 0.5)
+        CATransaction.commit()
+
+        let font = UIFont.systemFont(ofSize: round(h * 0.62), weight: .regular)
+        titleLabel.font = font
+        timeLabel.font = UIFont.monospacedDigitSystemFont(ofSize: round(h * 0.62), weight: .regular)
+
+        let pad = round(h * 0.45)
+        let timeW = h * 2.6
+        timeLabel.frame = CGRect(x: (w - timeW) / 2, y: 0, width: timeW, height: h)
+        titleLabel.frame = CGRect(x: pad, y: 0, width: timeLabel.frame.minX - pad - 4, height: h)
+
+        let bw = h * 1.1, bh = h * 0.48
+        battery.frame = CGRect(x: w - pad - bw, y: (h - bh) / 2, width: bw, height: bh)
+        let icon = h * 0.45
+        stateView.frame = CGRect(x: battery.frame.minX - icon - h * 0.45, y: (h - icon) / 2, width: icon, height: icon)
+        speakerView.frame = CGRect(x: stateView.frame.minX - icon - h * 0.4, y: (h - icon) / 2, width: icon, height: icon)
+    }
+}
+
+final class BatteryView: UIView {
+    var level: CGFloat = 1 { didSet { setNeedsDisplay() } }
+    var charging = false { didSet { setNeedsDisplay() } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        contentMode = .redraw
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func draw(_ rect: CGRect) {
+        let nubW = bounds.width * 0.08
+        let body = CGRect(x: 0.75, y: 0.75, width: bounds.width - nubW - 1.5, height: bounds.height - 1.5)
+        let outline = UIBezierPath(roundedRect: body, cornerRadius: bounds.height * 0.2)
+        outline.lineWidth = 1.5
+        Palette.text.setStroke()
+        outline.stroke()
+
+        Palette.text.setFill()
+        UIBezierPath(roundedRect: CGRect(x: body.maxX + 0.5, y: bounds.height * 0.3, width: nubW, height: bounds.height * 0.4),
+                     cornerRadius: 1).fill()
+
+        let inner = body.insetBy(dx: 2.5, dy: 2.5)
+        let fill = CGRect(x: inner.minX, y: inner.minY, width: inner.width * max(0.05, min(1, level)), height: inner.height)
+        let color: UIColor = charging ? UIColor(red: 0.2, green: 0.7, blue: 0.2, alpha: 1)
+            : (level < 0.2 ? UIColor(red: 0.85, green: 0.15, blue: 0.1, alpha: 1) : Palette.text)
+        color.setFill()
+        UIBezierPath(roundedRect: fill, cornerRadius: 1).fill()
+    }
+}
