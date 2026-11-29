@@ -121,22 +121,45 @@ enum Library {
     }
 }
 
-/// Zwischenspeicher für Cover-Bilder (wird unter Einstellungen → Cache leeren geleert).
+/// Zwischenspeicher für Cover-Bilder (wird unter Einstellungen → Cache leeren und bei Speicherwarnung geleert).
+///
+/// `MPMediaItemArtwork.image(at:)` liefert oft das Original (z. B. 1200 × 1200 = 5,8 MB im Speicher).
+/// Deshalb wird jedes Bild auf die angefragte Pixelgröße verkleinert und der Cache nach Bytes begrenzt –
+/// sonst wird die App beim Scrollen durch viele Alben von iOS wegen Speichermangel beendet.
 enum ArtworkCache {
     private static let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 400
+        c.countLimit = 300
+        c.totalCostLimit = 40 * 1024 * 1024
         return c
     }()
 
+    /// `size` = gewünschte Kantenlänge in Pixeln.
     static func image(for item: MPMediaItem?, size: CGFloat) -> UIImage? {
         guard let item = item, let art = item.artwork else { return nil }
         let id = item.albumPersistentID != 0 ? item.albumPersistentID : item.persistentID
         let key = "\(id)-\(Int(size))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
-        guard let img = art.image(at: CGSize(width: size, height: size)) else { return nil }
-        cache.setObject(img, forKey: key)
+        guard let original = art.image(at: CGSize(width: size, height: size)) else { return nil }
+        let img = downscaled(original, maxPixels: size)
+        let cost = Int(img.size.width * img.scale * img.size.height * img.scale * 4)
+        cache.setObject(img, forKey: key, cost: cost)
         return img
+    }
+
+    /// Verkleinert ein Bild, sodass die längere Kante höchstens `maxPixels` Pixel hat.
+    static func downscaled(_ img: UIImage, maxPixels: CGFloat) -> UIImage {
+        let w = img.size.width * img.scale, h = img.size.height * img.scale
+        let longest = max(w, h)
+        guard longest > maxPixels * 1.1, longest > 0 else { return img }
+        let f = maxPixels / longest
+        let target = CGSize(width: max(1, floor(w * f)), height: max(1, floor(h * f)))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            img.draw(in: CGRect(origin: .zero, size: target))
+        }
     }
 
     static func clear() {

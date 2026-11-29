@@ -132,7 +132,17 @@ final class NowPlayingScreen: ScreenView {
         reflection.backgroundColor = artwork.backgroundColor
         slider.palette = p
         dots.palette = p
+        applyEdgeSmoothing()
         updateModeButtons()
+    }
+
+    /// Gekipptes Cover ohne Treppenkanten (Einstellungen → Darstellung → Kantenglättung).
+    private func applyEdgeSmoothing() {
+        let smooth = Settings.edgeSmoothing
+        for v in [card, artwork, placeholder, reflectionContainer, reflection] {
+            v.layer.allowsEdgeAntialiasing = smooth
+            v.layer.minificationFilter = smooth ? .trilinear : .linear
+        }
     }
 
     private func updateModeButtons() {

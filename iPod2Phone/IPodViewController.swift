@@ -2,7 +2,7 @@ import UIKit
 import MediaPlayer
 
 /// Das komplette Gerät: Gehäuse, Bildschirm mit Navigations-Stack und Click Wheel.
-final class IPodViewController: UIViewController {
+final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
     private let body = CAGradientLayer()
     /// Lichteffekt: Glanzstreifen + Schattenseite auf dem Gehäuse, Spiegelung auf dem Bildschirmglas.
     private let shine = CAGradientLayer()
@@ -57,6 +57,7 @@ final class IPodViewController: UIViewController {
 
         swipeBack.addTarget(self, action: #selector(swipedBack))
         swipeBack.direction = .right
+        swipeBack.delegate = self
         screen.addGestureRecognizer(swipeBack)
 
         toast.numberOfLines = 0
@@ -94,8 +95,9 @@ final class IPodViewController: UIViewController {
     private func setupWheel() {
         wheel.onRotate = { [weak self] steps in
             guard let self = self, !self.locked else { return }
-            if self.stack.last?.wheelRotated(steps) == true {
-                Feedback.tick()
+            guard let top = self.stack.last else { return }
+            if top.wheelRotated(steps) {
+                Feedback.tick(haptic: top.wheelHaptics)
             }
         }
         wheel.onPress = { [weak self] button in
@@ -106,7 +108,7 @@ final class IPodViewController: UIViewController {
             }
             Feedback.press()
             switch button {
-            case .menu: self.pop()
+            case .menu: self.back()
             case .center: self.stack.last?.centerPressed()
             case .playPause: Player.shared.togglePlay()
             case .next: Player.shared.next()
@@ -391,7 +393,23 @@ final class IPodViewController: UIViewController {
 
     @objc private func swipedBack() {
         Feedback.press()
+        back()
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === swipeBack { return stack.last?.allowsSwipeBack ?? true }
+        return true
+    }
+
+    /// MENU / Zurück-Pfeil / Wischen: erst darf der Bildschirm reagieren (z. B. Cover zurückdrehen), sonst eine Ebene zurück.
+    func back() {
+        if !animating, let top = stack.last, top.menuPressed() { return }
         pop()
+    }
+
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        ArtworkCache.clear()
     }
 
     // MARK: Ereignisse
@@ -403,6 +421,10 @@ final class IPodViewController: UIViewController {
     }
 
     @objc private func nowPlayingChanged() {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in self?.nowPlayingChanged() }
+            return
+        }
         statusBar.updatePlaybackState()
         slideshow.nowPlayingChanged()
         if let np = stack.last as? NowPlayingScreen {
@@ -413,6 +435,10 @@ final class IPodViewController: UIViewController {
     }
 
     @objc private func playbackStateChanged() {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in self?.playbackStateChanged() }
+            return
+        }
         statusBar.updatePlaybackState()
     }
 

@@ -25,7 +25,7 @@ class ScreenView: UIView {
         super.init(frame: frame)
         clipsToBounds = true
         toolbar.isHidden = true
-        toolbar.onBack = { [weak self] in self?.host?.pop() }
+        toolbar.onBack = { [weak self] in self?.host?.back() }
         addSubview(toolbar)
     }
 
@@ -43,6 +43,15 @@ class ScreenView: UIView {
     func centerPressed() {}
     /// Mitte gedrückt gehalten (z. B. "Als Nächstes spielen").
     func centerHeld() {}
+
+    /// MENU / Zurück: `true` = selbst erledigt (z. B. Cover zurückdrehen), sonst geht es eine Ebene zurück.
+    func menuPressed() -> Bool { return false }
+
+    /// Darf "nach rechts wischen" zurückgehen? (Cover Flow: nein, dort blättert Wischen.)
+    var allowsSwipeBack: Bool { return true }
+
+    /// Vibration beim Drehen (das Klickgeräusch bleibt). Cover Flow: aus, wie beim iPod.
+    var wheelHaptics: Bool { return true }
     func willAppear() {}
     func didDisappear() {}
 

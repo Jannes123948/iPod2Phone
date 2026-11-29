@@ -18,6 +18,7 @@ final class StatusBarView: UIView {
     private let speakerView = UIImageView()
     private let stateView = UIImageView()
     private let battery = BatteryView()
+    private let percentLabel = UILabel()
     private let gradient = CAGradientLayer()
     private let separator = CALayer()
     private var timer: Timer?
@@ -43,7 +44,8 @@ final class StatusBarView: UIView {
         speakerView.contentMode = .scaleAspectFit
         lockView.contentMode = .scaleAspectFit
         lockView.isHidden = true
-        [titleLabel, timeLabel, speakerView, stateView, battery, lockView].forEach(addSubview)
+        percentLabel.textAlignment = .right
+        [titleLabel, timeLabel, speakerView, stateView, battery, percentLabel, lockView].forEach(addSubview)
 
         UIDevice.current.isBatteryMonitoringEnabled = true
         NotificationCenter.default.addObserver(self, selector: #selector(updateBattery),
@@ -76,6 +78,10 @@ final class StatusBarView: UIView {
         stateView.tintColor = p.statusText
         lockView.tintColor = p.statusText
         battery.color = p.statusText
+        percentLabel.textColor = p.statusText
+        // Einstellung "Akku in Statusleiste" kann sich geändert haben.
+        updateBattery()
+        setNeedsLayout()
     }
 
     func updatePlaybackState() {
@@ -98,7 +104,14 @@ final class StatusBarView: UIView {
     @objc private func updateBattery() {
         let level = UIDevice.current.batteryLevel
         battery.level = level < 0 ? 1 : CGFloat(level)
+        // Blitz beim Laden (auch wenn voll und noch am Kabel).
         battery.charging = UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
+        let percent = level < 0 ? 100 : Int((level * 100).rounded())
+        percentLabel.text = Language.effective == .en ? "\(percent)%" : "\(percent) %"
+        let style = Settings.batteryStyle
+        battery.isHidden = !style.showsIcon
+        percentLabel.isHidden = !style.showsPercent
+        setNeedsLayout()
     }
 
     override func layoutSubviews() {
@@ -119,10 +132,21 @@ final class StatusBarView: UIView {
         timeLabel.frame = CGRect(x: (w - timeW) / 2, y: 0, width: timeW, height: h)
         titleLabel.frame = CGRect(x: pad, y: 0, width: timeLabel.frame.minX - pad - 4, height: h)
 
+        // Von rechts nach links: Akku-Symbol, Prozent, Play/Pause, Lautsprecher, Schloss.
+        var right = w - pad
         let bw = h * 1.1, bh = h * 0.48
-        battery.frame = CGRect(x: w - pad - bw, y: (h - bh) / 2, width: bw, height: bh)
+        if !battery.isHidden {
+            battery.frame = CGRect(x: right - bw, y: (h - bh) / 2, width: bw, height: bh)
+            right = battery.frame.minX - h * 0.25
+        }
+        if !percentLabel.isHidden {
+            percentLabel.font = UIFont.monospacedDigitSystemFont(ofSize: round(h * 0.52), weight: .regular)
+            let pw = ceil(percentLabel.sizeThatFits(CGSize(width: w, height: h)).width)
+            percentLabel.frame = CGRect(x: right - pw, y: 0, width: pw, height: h)
+            right = percentLabel.frame.minX - h * 0.25
+        }
         let icon = h * 0.45
-        stateView.frame = CGRect(x: battery.frame.minX - icon - h * 0.45, y: (h - icon) / 2, width: icon, height: icon)
+        stateView.frame = CGRect(x: right - icon - h * 0.2, y: (h - icon) / 2, width: icon, height: icon)
         speakerView.frame = CGRect(x: stateView.frame.minX - icon - h * 0.4, y: (h - icon) / 2, width: icon, height: icon)
         let lockH = h * 0.55
         lockView.frame = CGRect(x: speakerView.frame.minX - lockH * 0.8 - h * 0.4, y: (h - lockH) / 2,
@@ -161,5 +185,25 @@ final class BatteryView: UIView {
             : (level < 0.2 ? UIColor(red: 0.9, green: 0.2, blue: 0.15, alpha: 1) : color)
         fillColor.setFill()
         UIBezierPath(roundedRect: fill, cornerRadius: 1).fill()
+
+        if charging {
+            // Lade-Blitz in der Mitte, weiß mit dunklem Rand (auf hellem und dunklem Bildschirm sichtbar).
+            let bh = body.height * 0.95, bw = bh * 0.6
+            let cx = body.midX, cy = body.midY
+            let bolt = UIBezierPath()
+            bolt.move(to: CGPoint(x: cx + bw * 0.12, y: cy - bh / 2))
+            bolt.addLine(to: CGPoint(x: cx - bw * 0.5, y: cy + bh * 0.08))
+            bolt.addLine(to: CGPoint(x: cx - bw * 0.04, y: cy + bh * 0.08))
+            bolt.addLine(to: CGPoint(x: cx - bw * 0.12, y: cy + bh / 2))
+            bolt.addLine(to: CGPoint(x: cx + bw * 0.5, y: cy - bh * 0.08))
+            bolt.addLine(to: CGPoint(x: cx + bw * 0.04, y: cy - bh * 0.08))
+            bolt.close()
+            bolt.lineWidth = 1
+            bolt.lineJoinStyle = .round
+            UIColor(white: 0, alpha: 0.55).setStroke()
+            bolt.stroke()
+            UIColor.white.setFill()
+            bolt.fill()
+        }
     }
 }

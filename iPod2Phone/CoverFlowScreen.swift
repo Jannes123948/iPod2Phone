@@ -1,7 +1,9 @@
 import UIKit
 import MediaPlayer
 
-/// Alben als Cover Flow: Rad dreht durch die Cover, Mitte öffnet das Album.
+/// Alben als Cover Flow wie beim iPod classic:
+/// Rad = durch die Cover blättern (nur Klicken, keine Vibration), Mitte = Cover umdrehen → Titelliste auf der Rückseite,
+/// dort Rad = Titel wählen, Mitte = abspielen, MENU = Cover zurückdrehen.
 final class CoverFlowScreen: ScreenView {
     private var albums: [MPMediaItemCollection]
     private var index = 0
@@ -12,17 +14,25 @@ final class CoverFlowScreen: ScreenView {
     private let artistLabel = UILabel()
     private let emptyLabel = UILabel()
     private let background = CAGradientLayer()
-    private let onOpen: (MPMediaItemCollection) -> ScreenView
+    private let back = AlbumBackView()
+    private let pan = UIPanGestureRecognizer()
+    private var panCarry: CGFloat = 0
+    /// Rückseite (Titelliste) wird gezeigt.
+    private var flipped = false
+    /// Dreh-Animation läuft gerade.
+    private var flipping = false
 
-    init(albums: [MPMediaItemCollection], extraButtons: [ActionButton], onOpen: @escaping (MPMediaItemCollection) -> ScreenView) {
+    init(albums: [MPMediaItemCollection], extraButtons: [ActionButton]) {
         self.albums = albums
-        self.onOpen = onOpen
         super.init(frame: .zero)
         background.colors = [UIColor(white: 0.08, alpha: 1).cgColor, UIColor.black.cgColor]
         layer.insertSublayer(background, at: 0)
 
         stage.clipsToBounds = true
         addSubview(stage)
+        back.isHidden = true
+        back.layer.allowsEdgeAntialiasing = Settings.edgeSmoothing
+        stage.addSubview(back)
         titleLabel.textAlignment = .center
         titleLabel.textColor = .white
         artistLabel.textAlignment = .center
@@ -36,7 +46,7 @@ final class CoverFlowScreen: ScreenView {
         showsToolbar = true
         let sort = ActionButton(image: Icons.sortImage)
         sort.handler = { [weak self, weak sort] in
-            guard let self = self else { return }
+            guard let self = self, !self.flipped, !self.flipping else { return }
             self.descending.toggle()
             sort?.isActive = self.descending
             self.albums.reverse()
@@ -45,25 +55,54 @@ final class CoverFlowScreen: ScreenView {
         }
         toolbar.setButtons(right: extraButtons + [sort])
 
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
-        stage.addGestureRecognizer(tap)
+        stage.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+        pan.addTarget(self, action: #selector(panned(_:)))
+        stage.addGestureRecognizer(pan)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     override var title: String { return L("Alben") }
 
+    /// Wischen blättert durch die Cover statt zurückzugehen.
+    override var allowsSwipeBack: Bool { return false }
+
+    /// Wie beim iPod: Klicken ja, Vibration nein.
+    override var wheelHaptics: Bool { return false }
+
     override func willAppear() {
         rebuild()
     }
+
+    override func applyPalette() {
+        super.applyPalette()
+        covers.values.forEach { $0.applyEdgeSmoothing() }
+        back.layer.allowsEdgeAntialiasing = Settings.edgeSmoothing
+    }
+
+    // MARK: Geometrie
 
     private var side: CGFloat {
         let c = contentRect
         return round(min(c.width * 0.48, c.height * 0.56))
     }
 
+    /// Mitte des Cover-Bildes (in Stage-Koordinaten).
     private var centerY: CGFloat {
         return contentRect.height * 0.40
+    }
+
+    /// Größe der Rückseite (größer als das Cover, füllt fast den Bildschirm).
+    private var backSide: CGFloat {
+        let c = contentRect
+        return round(min(c.width * 0.7, c.height * 0.9))
+    }
+
+    private var backCenter: CGPoint { return CGPoint(x: stage.bounds.midX, y: stage.bounds.midY) }
+    private var coverImageCenter: CGPoint { return CGPoint(x: stage.bounds.midX, y: centerY) }
+
+    private func flipTransform(angle: CGFloat, scale: CGFloat) -> CATransform3D {
+        return CATransform3DScale(CATransform3DMakeRotation(angle, 0, 1, 0), scale, scale, 1)
     }
 
     override func layoutSubviews() {
@@ -87,7 +126,17 @@ final class CoverFlowScreen: ScreenView {
         artistLabel.frame = CGRect(x: c.width * 0.05, y: titleLabel.frame.maxY, width: c.width * 0.9, height: artistLabel.font.lineHeight + 2)
         emptyLabel.frame = c
         emptyLabel.font = UIFont.systemFont(ofSize: titleSize)
-        layoutCovers(animated: false)
+        // Während des Umdrehens nichts verschieben, sonst springt die Animation.
+        if !flipping {
+            layoutCovers(animated: false)
+            if flipped { layoutBack() }
+        }
+    }
+
+    private func layoutBack() {
+        let b = backSide
+        back.bounds = CGRect(x: 0, y: 0, width: b, height: b)
+        back.center = backCenter
     }
 
     private func rebuild() {
@@ -97,6 +146,22 @@ final class CoverFlowScreen: ScreenView {
         setNeedsLayout()
         layoutIfNeeded()
         updateLabels()
+        applyFlipState()
+    }
+
+    /// Sichtbarkeit passend zum Zustand setzen (ohne Animation), z. B. nach Rückkehr aus der Wiedergabe.
+    private func applyFlipState() {
+        for (i, v) in covers {
+            v.isHidden = flipped && i == index
+            v.alpha = flipped && i != index ? 0.25 : 1
+        }
+        back.isHidden = !flipped
+        back.layer.transform = CATransform3DIdentity
+        back.layer.zPosition = 20
+        titleLabel.alpha = flipped ? 0 : 1
+        artistLabel.alpha = flipped ? 0 : 1
+        pan.isEnabled = !flipped
+        if flipped { layoutBack() }
     }
 
     private func updateLabels() {
@@ -132,7 +197,7 @@ final class CoverFlowScreen: ScreenView {
                 v.bounds = CGRect(x: 0, y: 0, width: s, height: s * 1.5)
                 v.center = CGPoint(x: stage.bounds.midX, y: centerY + s * 0.25)
                 v.layer.transform = transform(for: i - index + (i > index ? 1 : -1), side: s)
-                stage.addSubview(v)
+                stage.insertSubview(v, belowSubview: back)
                 covers[i] = v
             }
             v.bounds = CGRect(x: 0, y: 0, width: s, height: s * 1.5)
@@ -163,9 +228,77 @@ final class CoverFlowScreen: ScreenView {
         return t
     }
 
+    // MARK: Umdrehen (Rückseite mit Titelliste)
+
+    private func openAlbum() {
+        guard albums.indices.contains(index), !flipped, !flipping, let cover = covers[index] else { return }
+        back.configure(albums[index])
+        layoutBack()
+        back.center = coverImageCenter
+        back.layer.transform = flipTransform(angle: -.pi / 2, scale: side / backSide)
+        back.layer.zPosition = 20
+        back.isHidden = true
+        cover.layer.zPosition = 19
+        flipping = true
+        pan.isEnabled = false
+        UIView.animate(withDuration: 0.2, delay: 0, options: .curveEaseIn, animations: {
+            cover.layer.transform = self.flipTransform(angle: .pi / 2, scale: 1)
+            for (i, v) in self.covers where i != self.index { v.alpha = 0.25 }
+            self.titleLabel.alpha = 0
+            self.artistLabel.alpha = 0
+        }, completion: { _ in
+            cover.isHidden = true
+            self.back.isHidden = false
+            UIView.animate(withDuration: 0.22, delay: 0, options: .curveEaseOut, animations: {
+                self.back.layer.transform = CATransform3DIdentity
+                self.back.center = self.backCenter
+            }, completion: { _ in
+                self.flipping = false
+                self.flipped = true
+            })
+        })
+    }
+
+    /// Rückgabe: ob etwas zu tun war (Rückseite offen oder Animation läuft).
+    @discardableResult
+    private func closeAlbum() -> Bool {
+        guard flipped, !flipping else { return flipping }
+        flipping = true
+        let startScale = side / backSide
+        UIView.animate(withDuration: 0.2, delay: 0, options: .curveEaseIn, animations: {
+            self.back.layer.transform = self.flipTransform(angle: -.pi / 2, scale: startScale)
+            self.back.center = self.coverImageCenter
+        }, completion: { _ in
+            self.back.isHidden = true
+            let cover = self.covers[self.index]
+            cover?.isHidden = false
+            cover?.layer.transform = self.flipTransform(angle: .pi / 2, scale: 1)
+            UIView.animate(withDuration: 0.22, delay: 0, options: .curveEaseOut, animations: {
+                cover?.layer.transform = CATransform3DIdentity
+                self.covers.values.forEach { $0.alpha = 1 }
+                self.titleLabel.alpha = 1
+                self.artistLabel.alpha = 1
+            }, completion: { _ in
+                cover?.layer.zPosition = 0
+                self.flipping = false
+                self.flipped = false
+                self.pan.isEnabled = true
+            })
+        })
+        return true
+    }
+
+    private func playSelected() {
+        guard back.items.indices.contains(back.selected) else { return }
+        Player.shared.play(back.items, startAt: back.selected)
+        host?.showNowPlaying()
+    }
+
     // MARK: Bedienung
 
     override func wheelRotated(_ delta: Int) -> Bool {
+        if flipping { return false }
+        if flipped { return back.move(by: delta) }
         return move(by: delta)
     }
 
@@ -181,27 +314,75 @@ final class CoverFlowScreen: ScreenView {
     }
 
     override func centerPressed() {
-        guard albums.indices.contains(index) else { return }
-        host?.push(onOpen(albums[index]))
+        guard !flipping else { return }
+        if flipped { playSelected() } else { openAlbum() }
     }
 
-    /// Mitte halten: Album als Nächstes spielen.
+    /// Mitte halten: Album bzw. gewählten Titel als Nächstes spielen.
     override func centerHeld() {
-        guard albums.indices.contains(index), let host = host else { return }
-        Menus.queueNext(albums[index].items, host)
+        guard !flipping, let host = host else { return }
+        if flipped {
+            guard back.items.indices.contains(back.selected) else { return }
+            Menus.queueNext([back.items[back.selected]], host)
+        } else if albums.indices.contains(index) {
+            Menus.queueNext(albums[index].items, host)
+        }
+    }
+
+    /// MENU dreht erst das Cover zurück, danach geht es eine Ebene zurück.
+    override func menuPressed() -> Bool {
+        return closeAlbum()
     }
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
+        guard !flipping else { return }
+        Feedback.press()
+        if flipped {
+            let p = g.location(in: back)
+            if back.bounds.contains(p) {
+                if let row = back.row(at: p) {
+                    back.select(row)
+                    playSelected()
+                }
+            } else {
+                closeAlbum()
+            }
+            return
+        }
         let x = g.location(in: stage).x
         let mid = stage.bounds.midX
         let half = side / 2
-        Feedback.press()
         if x < mid - half {
             move(by: -1)
         } else if x > mid + half {
             move(by: 1)
         } else {
-            centerPressed()
+            openAlbum()
+        }
+    }
+
+    /// Wischen: Cover folgen dem Finger, schnelles Wischen blättert mehrere weiter.
+    @objc private func panned(_ g: UIPanGestureRecognizer) {
+        guard !flipped, !flipping else { return }
+        let step = max(30, side * 0.35)
+        switch g.state {
+        case .began:
+            panCarry = 0
+        case .changed:
+            panCarry += g.translation(in: stage).x
+            g.setTranslation(.zero, in: stage)
+            var steps = 0
+            while panCarry <= -step { steps += 1; panCarry += step }
+            while panCarry >= step { steps -= 1; panCarry -= step }
+            if steps != 0, move(by: steps) { Feedback.tick(haptic: false) }
+        case .ended:
+            let v = g.velocity(in: stage).x
+            if abs(v) > 700 {
+                let extra = -Int((v / 700).rounded())
+                if move(by: max(-8, min(8, extra))) { Feedback.tick(haptic: false) }
+            }
+        default:
+            break
         }
     }
 }
@@ -246,6 +427,16 @@ final class CoverView: UIView {
         shadeView.isUserInteractionEnabled = false
         [imageView, reflectionContainer, placeholder, shadeView].forEach(addSubview)
         image = nil
+        applyEdgeSmoothing()
+    }
+
+    /// Schräg gestellte Cover ohne Treppenkanten (Einstellungen → Darstellung → Kantenglättung).
+    func applyEdgeSmoothing() {
+        let smooth = Settings.edgeSmoothing
+        for v in [self, imageView, reflectionContainer, reflection, placeholder, shadeView] as [UIView] {
+            v.layer.allowsEdgeAntialiasing = smooth
+            v.layer.minificationFilter = smooth ? .trilinear : .linear
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -263,5 +454,168 @@ final class CoverView: UIView {
         reflectionMask.frame = reflectionContainer.bounds
         CATransaction.commit()
         shadeView.frame = bounds
+    }
+}
+
+/// Rückseite eines Covers (wie beim iPod classic): Kopf mit Album/Interpret, darunter die Titel mit Dauer.
+final class AlbumBackView: UIView, UITableViewDataSource {
+    private let headerBackground = CAGradientLayer()
+    private let albumLabel = UILabel()
+    private let artistLabel = UILabel()
+    private let table = UITableView(frame: .zero, style: .plain)
+    private(set) var items: [MPMediaItem] = []
+    private(set) var selected = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .white
+        clipsToBounds = true
+        layer.cornerRadius = 2
+        layer.insertSublayer(headerBackground, at: 0)
+        headerBackground.colors = [UIColor(white: 0.30, alpha: 1).cgColor, UIColor(white: 0.12, alpha: 1).cgColor]
+        albumLabel.textColor = .white
+        artistLabel.textColor = UIColor(white: 0.75, alpha: 1)
+        for label in [albumLabel, artistLabel] {
+            label.textAlignment = .center
+            label.lineBreakMode = .byTruncatingTail
+        }
+        table.dataSource = self
+        table.separatorStyle = .none
+        table.allowsSelection = false
+        table.backgroundColor = .white
+        table.estimatedRowHeight = 0
+        table.contentInsetAdjustmentBehavior = .never
+        table.register(TrackCell.self, forCellReuseIdentifier: "track")
+        [albumLabel, artistLabel, table].forEach(addSubview)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(_ album: MPMediaItemCollection) {
+        items = album.items
+        selected = 0
+        let rep = album.representativeItem
+        albumLabel.text = rep?.albumTitle ?? L("Unbekanntes Album")
+        artistLabel.text = rep?.albumArtist ?? rep?.artist
+        table.reloadData()
+        table.setContentOffset(.zero, animated: false)
+        setNeedsLayout()
+    }
+
+    /// Auswahl verschieben; Rückgabe: ob sie sich geändert hat.
+    func move(by delta: Int) -> Bool {
+        let n = max(0, min(items.count - 1, selected + delta))
+        guard n != selected else { return false }
+        select(n)
+        return true
+    }
+
+    func select(_ i: Int) {
+        guard items.indices.contains(i) else { return }
+        selected = i
+        table.reloadData()
+        table.layoutIfNeeded()
+        guard table.numberOfRows(inSection: 0) > i else { return }
+        table.scrollToRow(at: IndexPath(row: i, section: 0), at: .none, animated: false)
+    }
+
+    /// Titel unter einem Punkt (eigene Koordinaten), sonst nil.
+    func row(at point: CGPoint) -> Int? {
+        let p = convert(point, to: table)
+        guard let row = table.indexPathForRow(at: p)?.row, items.indices.contains(row) else { return nil }
+        return row
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let w = bounds.width, h = bounds.height
+        guard w > 0, h > 0 else { return }
+        let headerH = round(h * 0.2)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        headerBackground.frame = CGRect(x: 0, y: 0, width: w, height: headerH)
+        CATransaction.commit()
+        albumLabel.font = UIFont.systemFont(ofSize: max(11, round(headerH * 0.32)), weight: .bold)
+        artistLabel.font = UIFont.systemFont(ofSize: max(10, round(headerH * 0.26)))
+        let lh1 = ceil(albumLabel.font.lineHeight), lh2 = ceil(artistLabel.font.lineHeight)
+        let top = max(0, (headerH - lh1 - lh2) / 2)
+        albumLabel.frame = CGRect(x: 6, y: top, width: w - 12, height: lh1)
+        artistLabel.frame = CGRect(x: 6, y: top + lh1, width: w - 12, height: lh2)
+        table.frame = CGRect(x: 0, y: headerH, width: w, height: h - headerH)
+        let rh = max(18, floor((h - headerH) / 6))
+        if table.rowHeight != rh {
+            table.rowHeight = rh
+            table.reloadData()
+        }
+    }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        return items.count
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "track", for: indexPath) as! TrackCell
+        let item = items[indexPath.row]
+        cell.configure(title: item.title ?? L("Unbekannter Titel"),
+                       time: AlbumBackView.format(item.playbackDuration),
+                       current: indexPath.row == selected,
+                       stripe: indexPath.row % 2 == 1)
+        return cell
+    }
+
+    static func format(_ t: TimeInterval) -> String {
+        guard t.isFinite, t > 0 else { return "" }
+        let s = Int(t.rounded())
+        return s >= 3600
+            ? String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+            : String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+/// Zeile auf der Cover-Rückseite: Titel links, Dauer rechts, Auswahl in Systemfarbe.
+final class TrackCell: UITableViewCell {
+    private let titleLabel = UILabel()
+    private let timeLabel = UILabel()
+    private let gradient = CAGradientLayer()
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+        contentView.layer.insertSublayer(gradient, at: 0)
+        titleLabel.lineBreakMode = .byTruncatingTail
+        timeLabel.textAlignment = .right
+        [titleLabel, timeLabel].forEach(contentView.addSubview)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(title: String, time: String, current: Bool, stripe: Bool) {
+        titleLabel.text = title
+        timeLabel.text = time
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.colors = [Palette.selectionTop.cgColor, Palette.selectionBottom.cgColor]
+        gradient.isHidden = !current
+        CATransaction.commit()
+        contentView.backgroundColor = stripe ? UIColor(white: 0.93, alpha: 1) : .white
+        titleLabel.textColor = current ? .white : UIColor(white: 0.08, alpha: 1)
+        timeLabel.textColor = current ? .white : UIColor(white: 0.4, alpha: 1)
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let b = contentView.bounds
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.frame = b
+        CATransaction.commit()
+        let fs = max(10, round(b.height * 0.42))
+        titleLabel.font = UIFont.systemFont(ofSize: fs, weight: .medium)
+        timeLabel.font = UIFont.monospacedDigitSystemFont(ofSize: round(fs * 0.9), weight: .regular)
+        let pad = round(b.height * 0.3)
+        let tw = ceil(timeLabel.sizeThatFits(b.size).width)
+        timeLabel.frame = CGRect(x: b.width - pad - tw, y: 0, width: tw, height: b.height)
+        titleLabel.frame = CGRect(x: pad, y: 0, width: max(0, timeLabel.frame.minX - pad - 6), height: b.height)
     }
 }

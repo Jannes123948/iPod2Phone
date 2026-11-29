@@ -59,13 +59,18 @@ final class ArtworkSlideshowView: UIView {
 
     private func nextImage() -> UIImage? {
         let size = CGSize(width: 600, height: 600)
-        if let img = Player.shared.nowPlayingItem?.artwork?.image(at: size) { return img }
+        // Auf 600 px verkleinern: das Original kann ein Vielfaches an Speicher brauchen.
+        if let img = Player.shared.nowPlayingItem?.artwork?.image(at: size) {
+            return ArtworkCache.downscaled(img, maxPixels: 600)
+        }
         if !poolLoaded {
             pool = Library.artworkPool()
             poolLoaded = true
         }
         for _ in 0..<5 {
-            if let img = pool.randomElement()?.image(at: size) { return img }
+            if let img = pool.randomElement()?.image(at: size) {
+                return ArtworkCache.downscaled(img, maxPixels: 600)
+            }
         }
         return nil
     }

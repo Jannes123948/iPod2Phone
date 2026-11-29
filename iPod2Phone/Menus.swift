@@ -171,9 +171,7 @@ enum Menus {
             screen.host?.replaceTop(with: albums())
         }
         if Settings.albumsCoverFlow {
-            return CoverFlowScreen(albums: Library.albums(), extraButtons: [toggle]) { album in
-                albumSongs(album)
-            }
+            return CoverFlowScreen(albums: Library.albums(), extraButtons: [toggle])
         }
         return MenuScreen(title: L("Alben"), thumbnails: true, sortable: true, extraButtons: [toggle]) {
             Library.albums().map(albumItem)
@@ -340,11 +338,24 @@ enum Menus {
                         Settings.motionLight.toggle()
                         host.applyTheme()
                     },
+                MenuItem(L("Kantenglättung"))
+                    .withIcon(Icons.settingsIcon(Icons.coverFlow))
+                    .withAccessory(.toggle({ Settings.edgeSmoothing }))
+                    .onSelect { host in
+                        Settings.edgeSmoothing.toggle()
+                        host.applyTheme()
+                    },
                 MenuItem(L("Bildschirm"))
                     .withIcon(Icons.settingsIcon(Icons.screen))
                     .withDetail { Settings.screenStyle.name }
                     .onSelect { $0.push(choice(title: L("Bildschirm"), options: ScreenStyle.allCases, name: { $0.name },
                                                get: { Settings.screenStyle }, set: { Settings.screenStyle = $0 })) },
+                MenuItem(L("Akku in Statusleiste"))
+                    .withIcon(Icons.settingsIcon(Icons.battery))
+                    .withDetail { Settings.batteryStyle.name }
+                    .onSelect { $0.push(choice(title: L("Akku in Statusleiste"), options: BatteryStyle.allCases,
+                                               name: { $0.name },
+                                               get: { Settings.batteryStyle }, set: { Settings.batteryStyle = $0 })) },
                 MenuItem(L("Alben anzeigen als"))
                     .withIcon(Icons.settingsIcon(Icons.coverFlow))
                     .withDetail { Settings.albumsCoverFlow ? L("Cover Flow") : L("Liste") }

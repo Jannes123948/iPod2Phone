@@ -110,6 +110,12 @@ private let englishStrings: [String: String] = [
     "Hell": "Light",
     "Dunkel": "Dark",
 
+    "Akku in Statusleiste": "Battery in Status Bar",
+    "Kantenglättung": "Smooth Edges",
+    "Symbol": "Icon",
+    "Symbol + Prozent": "Icon + Percent",
+    "Prozent": "Percent",
+
     // Farben / Gehäuse
     "Silber": "Silver",
     "Schwarz": "Black",

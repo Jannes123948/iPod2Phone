@@ -262,6 +262,16 @@ enum Icons {
         return p
     }
 
+    static func battery(in r: CGRect) -> UIBezierPath {
+        let body = CGRect(x: r.minX, y: r.minY + r.height * 0.25, width: r.width * 0.86, height: r.height * 0.5)
+        let p = UIBezierPath(roundedRect: body, cornerRadius: r.height * 0.08)
+        p.move(to: CGPoint(x: r.maxX, y: r.midY - r.height * 0.1))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.midY + r.height * 0.1))
+        p.move(to: CGPoint(x: body.minX + body.width * 0.2, y: body.midY))
+        p.addLine(to: CGPoint(x: body.minX + body.width * 0.55, y: body.midY))
+        return p
+    }
+
     static func clock(in r: CGRect) -> UIBezierPath {
         let p = UIBezierPath(ovalIn: r)
         p.move(to: CGPoint(x: r.midX, y: r.minY + r.height * 0.22))

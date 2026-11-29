@@ -13,10 +13,27 @@ enum ScreenStyle: String, CaseIterable {
     }
 }
 
+/// Akku-Anzeige in der Statusleiste.
+enum BatteryStyle: String, CaseIterable {
+    case icon, iconPercent, percent, hidden
+
+    var name: String {
+        switch self {
+        case .icon: return L("Symbol")
+        case .iconPercent: return L("Symbol + Prozent")
+        case .percent: return L("Prozent")
+        case .hidden: return L("Aus")
+        }
+    }
+
+    var showsIcon: Bool { return self == .icon || self == .iconPercent }
+    var showsPercent: Bool { return self == .percent || self == .iconPercent }
+}
+
 enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
-                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language"]
+                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -30,7 +47,9 @@ enum Settings {
             "hideCloud": false,
             "albumsCoverFlow": true,
             "motionLight": true,
-            "language": Language.auto.rawValue
+            "language": Language.auto.rawValue,
+            "batteryStyle": BatteryStyle.icon.rawValue,
+            "edgeSmoothing": true
         ])
     }
 
@@ -68,6 +87,17 @@ enum Settings {
     static var motionLight: Bool {
         get { return bool("motionLight") }
         set { defaults.set(newValue, forKey: "motionLight") }
+    }
+
+    /// Kantenglättung für gekippte Cover (Wiedergabe, Cover Flow).
+    static var edgeSmoothing: Bool {
+        get { return bool("edgeSmoothing") }
+        set { defaults.set(newValue, forKey: "edgeSmoothing") }
+    }
+
+    static var batteryStyle: BatteryStyle {
+        get { return value("batteryStyle", BatteryStyle.icon) }
+        set { defaults.set(newValue.rawValue, forKey: "batteryStyle") }
     }
 
     static var language: Language {
@@ -131,8 +161,9 @@ enum Feedback {
         return .legacy                                                 // iPhone 6, SE, 5s …
     }()
 
-    static func tick() {
-        if Settings.haptics {
+    /// Ein Rad-Schritt. `haptic: false` = nur Klickgeräusch (z. B. Cover Flow, wie beim iPod).
+    static func tick(haptic: Bool = true) {
+        if haptic && Settings.haptics {
             switch engine {
             case .taptic:
                 selection.selectionChanged()
