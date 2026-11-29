@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -129,3 +129,6 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.0.4** – Cover Flow wie iPod classic (Cover umdrehen → Titelliste, nur Klicken, Wischen blättert), eigene Wiedergabelisten +
   On-The-Go, Wiedergabelisten-Umschalter Apple Music / Eigene Listen (`Settings.playlistsLibrary`), Mitte halten = Optionsmenü, Lade-Blitz + Akku-Anzeige-Einstellung, Kantenglättung, Absturz-Absicherung (Artwork-Speicher,
   Main-Thread).
+- **0.0.5** – Neue Repo-Bilder (Mockup + App-Icon im dunklen Design), fließender Cover Flow (Tempo folgt dem Rad, nichts wird
+  übersprungen, kein Überlappen, mehr Abstand), Wiedergabe per Antippen nur über das Cover im Hauptmenü, strengere Rad-Tasten,
+  Liedtext über Mediathek-Eintrag, Wiederholen „Eins“ mit 1, Lichteffekt-Untermenü (3D je Teil + Bewegungssensor).
