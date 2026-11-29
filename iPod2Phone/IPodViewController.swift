@@ -94,8 +94,9 @@ final class IPodViewController: UIViewController {
     private func setupWheel() {
         wheel.onRotate = { [weak self] steps in
             guard let self = self, !self.locked else { return }
-            Feedback.tick()
-            self.stack.last?.wheelRotated(steps)
+            if self.stack.last?.wheelRotated(steps) == true {
+                Feedback.tick()
+            }
         }
         wheel.onPress = { [weak self] button in
             guard let self = self else { return }
@@ -173,6 +174,7 @@ final class IPodViewController: UIViewController {
             $0.didDisappear()
         }
         stack = []
+        pendingPops = 0
         push(Menus.main(slideshow: slideshow), animated: false)
         path.forEach { push($0, animated: false) }
         applyTheme()
@@ -266,6 +268,7 @@ final class IPodViewController: UIViewController {
             old.removeFromSuperview()
             old.didDisappear()
             self.animating = false
+            self.runPendingPop()
         })
     }
 
@@ -338,11 +341,20 @@ final class IPodViewController: UIViewController {
             previous.transform = .identity
             previous.didDisappear()
             self.animating = false
+            self.runPendingPop()
         })
     }
 
+    /// Während einer Animation gedrückte MENU-Tasten (werden danach nachgeholt).
+    private var pendingPops = 0
+
     func pop() {
-        guard !animating, stack.count > 1 else { return }
+        if animating {
+            // Nicht verschlucken: merken, solange es noch etwas zum Zurückgehen gibt.
+            if stack.count - 1 > pendingPops { pendingPops += 1 }
+            return
+        }
+        guard stack.count > 1 else { return }
         let old = stack.removeLast()
         guard let s = stack.last else { return }
         s.transform = .identity
@@ -362,7 +374,14 @@ final class IPodViewController: UIViewController {
             old.removeFromSuperview()
             old.didDisappear()
             self.animating = false
+            self.runPendingPop()
         })
+    }
+
+    private func runPendingPop() {
+        guard pendingPops > 0 else { return }
+        pendingPops -= 1
+        pop()
     }
 
     func showNowPlaying() {

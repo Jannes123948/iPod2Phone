@@ -189,22 +189,24 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
 
     // MARK: Click Wheel
 
-    override func wheelRotated(_ delta: Int) {
+    override func wheelRotated(_ delta: Int) -> Bool {
+        let before = selectedIndex
         let now = CACurrentMediaTime()
         streak = (now - lastStep < 0.09) ? streak + 1 : 0
         lastStep = now
         // Schnell gedreht: von Buchstabe zu Buchstabe springen, Buchstabe groß einblenden.
         if letterJump && items.count > 40 && streak > 10 {
-            guard now - lastJump > 0.12 else { return }
+            guard now - lastJump > 0.12 else { return false }
             lastJump = now
             let target = letterTarget(delta > 0 ? 1 : -1)
             setSelected(target)
             showLetter(letter(at: target))
-            return
+            return selectedIndex != before
         }
         var mult = 1
         if items.count > 60 && streak > 8 { mult = streak > 25 ? 6 : 2 }
         setSelected(max(0, min(items.count - 1, selectedIndex + delta * mult)))
+        return selectedIndex != before
     }
 
     override func centerPressed() {

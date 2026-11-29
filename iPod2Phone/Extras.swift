@@ -421,12 +421,14 @@ final class BlocksGameScreen: ScreenView {
 
     // MARK: Bedienung
 
-    override func wheelRotated(_ delta: Int) {
-        guard state == .ready || state == .playing, field.width > 0 else { return }
+    override func wheelRotated(_ delta: Int) -> Bool {
+        guard state == .ready || state == .playing, field.width > 0 else { return false }
         let half = paddleSize.width / 2
+        let before = paddleX
         paddleX = max(field.minX + half, min(field.maxX - half, paddleX + CGFloat(delta) * field.width * 0.045))
         if state == .ready { placeBallOnPaddle() }
         render()
+        return paddleX != before
     }
 
     override func centerPressed() {

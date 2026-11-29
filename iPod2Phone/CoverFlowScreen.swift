@@ -165,16 +165,19 @@ final class CoverFlowScreen: ScreenView {
 
     // MARK: Bedienung
 
-    override func wheelRotated(_ delta: Int) {
-        move(by: delta)
+    override func wheelRotated(_ delta: Int) -> Bool {
+        return move(by: delta)
     }
 
-    private func move(by delta: Int) {
+    /// Rückgabe: ob sich das Cover geändert hat.
+    @discardableResult
+    private func move(by delta: Int) -> Bool {
         let n = max(0, min(albums.count - 1, index + delta))
-        guard n != index else { return }
+        guard n != index else { return false }
         index = n
         layoutCovers(animated: true)
         updateLabels()
+        return true
     }
 
     override func centerPressed() {

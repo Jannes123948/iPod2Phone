@@ -35,7 +35,10 @@ enum Library {
 
     static func playlists() -> [MPMediaPlaylist] {
         guard isAuthorized else { return [] }
-        return (MPMediaQuery.playlists().collections as? [MPMediaPlaylist]) ?? []
+        let all = (MPMediaQuery.playlists().collections as? [MPMediaPlaylist]) ?? []
+        guard Settings.hideCloud else { return all }
+        // Listen, die nur aus Cloud-Titeln bestehen, mit ausblenden (leere Listen bleiben sichtbar).
+        return all.filter { $0.items.isEmpty || !visibleItems($0).isEmpty }
     }
 
     /// Titel einer Wiedergabeliste (ohne Cloud-Titel, falls ausgeblendet).

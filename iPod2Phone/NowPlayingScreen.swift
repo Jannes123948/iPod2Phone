@@ -216,25 +216,36 @@ final class NowPlayingScreen: ScreenView {
 
     // MARK: Click Wheel
 
-    override func wheelRotated(_ delta: Int) {
+    override func wheelRotated(_ delta: Int) -> Bool {
         switch page {
         case .scrub:
             let player = Player.shared
-            guard player.duration > 0 else { return }
-            player.currentTime = max(0, min(player.duration - 1, player.currentTime + Double(delta) * 5))
+            guard player.duration > 0 else { return false }
+            let before = player.currentTime
+            let target = max(0, min(player.duration - 1, before + Double(delta) * 5))
+            guard abs(target - before) > 0.01 else { return false }
+            player.currentTime = target
             refreshTime()
+            return true
         case .lyrics:
             let maxY = max(0, lyricsView.contentSize.height - lyricsView.bounds.height)
-            let y = max(0, min(maxY, lyricsView.contentOffset.y + CGFloat(delta) * 18))
+            let before = lyricsView.contentOffset.y
+            let y = max(0, min(maxY, before + CGFloat(delta) * 18))
+            guard y != before else { return false }
             lyricsView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            return true
         case .volume:
+            let before = volume.volume
             volume.change(by: delta)
             slider.value = CGFloat(volume.volume)
+            return volume.volume != before
         case .progress:
+            let before = volume.volume
             temporaryVolume = true
             volume.change(by: delta)
             applyPage()
             scheduleVolumeReset()
+            return volume.volume != before
         }
     }
 

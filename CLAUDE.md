@@ -100,8 +100,8 @@ Modell per `uname` (`iPhoneX,Y`):
 - Vibration und Sideloadly-Fix auf dem Gerät des Nutzers noch unbestätigt.
 - Auf dem Gerät zu prüfen (0.0.3): „Als Nächstes spielen“ (`prepend` mit systemMusicPlayer), Stärke des Lichteffekts,
   Podcasts/Hörbücher (nur sichtbar, wenn sie in der Mediathek liegen).
-- Kleinere bekannte Punkte: Menu-Doppeldruck während Animation wird verschluckt; Rad klickt am Listenende weiter;
-  Wiedergabelisten nur mit Cloud-Titeln bleiben bei „Cloud-Titel ausblenden“ sichtbar.
+- `ScreenView.wheelRotated(_:) -> Bool`: `true` nur, wenn sich etwas bewegt hat – nur dann klickt/vibriert das Rad.
+- MENU-Drücke während einer Navigations-Animation werden gemerkt (`pendingPops`) und danach nachgeholt.
 
 ## Verlauf
 

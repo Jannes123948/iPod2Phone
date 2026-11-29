@@ -37,7 +37,9 @@ class ScreenView: UIView {
         bringSubviewToFront(toolbar)
     }
 
-    func wheelRotated(_ delta: Int) {}
+    /// Rad gedreht. Rückgabe: ob sich etwas bewegt hat – nur dann klickt/vibriert das Rad
+    /// (am Listenende also nicht mehr).
+    func wheelRotated(_ delta: Int) -> Bool { return false }
     func centerPressed() {}
     /// Mitte gedrückt gehalten (z. B. "Als Nächstes spielen").
     func centerHeld() {}
