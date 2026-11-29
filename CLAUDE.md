@@ -120,5 +120,5 @@ Modell per `uname` (`iPhoneX,Y`):
   Sprache Deutsch/Englisch, Extras (Uhr, Stoppuhr, Blöcke), Tastensperre, Sterne-Bewertung.
 - **0.0.3.1** – MENU-Doppeldruck wird nachgeholt, Rad klickt nur bei echter Bewegung, reine Cloud-Wiedergabelisten werden mit ausgeblendet.
 - **0.0.4** – Cover Flow wie iPod classic (Cover umdrehen → Titelliste, nur Klicken, Wischen blättert), eigene Wiedergabelisten +
-  On-The-Go, Mitte halten = Optionsmenü, Lade-Blitz + Akku-Anzeige-Einstellung, Kantenglättung, Absturz-Absicherung (Artwork-Speicher,
+  On-The-Go, Wiedergabelisten-Umschalter Apple Music / Eigene Listen (`Settings.playlistsLibrary`), Mitte halten = Optionsmenü, Lade-Blitz + Akku-Anzeige-Einstellung, Kantenglättung, Absturz-Absicherung (Artwork-Speicher,
   Main-Thread).
