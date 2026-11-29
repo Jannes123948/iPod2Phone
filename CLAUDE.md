@@ -113,6 +113,7 @@ Modell per `uname` (`iPhoneX,Y`):
   Apple-Music-Katalog-Liedtexte sind für Dritt-Apps nicht verfügbar.
 - `ArtworkCache`: Bilder werden auf die angefragte Pixelgröße verkleinert (`downscaled`), Cache 40 MB, Leeren bei Speicherwarnung –
   `MPMediaItemArtwork.image(at:)` liefert sonst oft das Original (vermutete Absturzursache: Speichermangel).
+- Lichteffekt-Untermenü: `Settings.lightCase` / `lightScreen` / `lightWheel` (3D je Teil) + `motionLight` (Bewegungssensor; aus = Ruhelage).
 - Statusleiste: Lade-Blitz, `Settings.batteryStyle` (Symbol / Symbol + Prozent / Prozent / Aus); `Settings.edgeSmoothing`
   (`allowsEdgeAntialiasing` auf gekippten Covern).
 
