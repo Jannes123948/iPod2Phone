@@ -101,6 +101,13 @@ Modell per `uname` (`iPhoneX,Y`):
   Podcasts/Hörbücher (nur sichtbar, wenn sie in der Mediathek liegen).
 - `ScreenView.wheelRotated(_:) -> Bool`: `true` nur, wenn sich etwas bewegt hat – nur dann klickt/vibriert das Rad.
 - MENU-Drücke während einer Navigations-Animation werden gemerkt (`pendingPops`) und danach nachgeholt.
+- Zurück immer über `IPodViewController.back()`: fragt erst `ScreenView.menuPressed()` (Cover Flow dreht so das Cover zurück).
+  Weitere Hooks: `allowsSwipeBack` (Cover Flow: nein, dort blättert Wischen), `wheelHaptics` (Cover Flow: nur Klick, keine Vibration).
+- Cover Flow wie iPod classic: Mitte dreht das Cover um → `AlbumBackView` (Titelliste) + `TrackCell` in `CoverFlowScreen.swift`.
+- `ArtworkCache`: Bilder werden auf die angefragte Pixelgröße verkleinert (`downscaled`), Cache 40 MB, Leeren bei Speicherwarnung –
+  `MPMediaItemArtwork.image(at:)` liefert sonst oft das Original (vermutete Absturzursache: Speichermangel).
+- Statusleiste: Lade-Blitz, `Settings.batteryStyle` (Symbol / Symbol + Prozent / Prozent / Aus); `Settings.edgeSmoothing`
+  (`allowsEdgeAntialiasing` auf gekippten Covern).
 
 ## Verlauf
 
