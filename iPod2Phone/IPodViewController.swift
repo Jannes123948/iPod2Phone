@@ -15,6 +15,9 @@ final class IPodViewController: UIViewController {
     private var stack: [ScreenView] = []
     private var animating = false
 
+    /// Der gerade sichtbare Bildschirm.
+    var topScreen: ScreenView? { return stack.last }
+
     override var prefersStatusBarHidden: Bool { return true }
     override var prefersHomeIndicatorAutoHidden: Bool { return true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { return .portrait }

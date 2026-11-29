@@ -88,7 +88,7 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
                 self.descending.toggle()
                 sort?.isActive = self.descending
                 self.selectedIndex = 0
-                self.reload()
+                self.reload(keepSelection: false)
             }
             right.append(sort)
         }
@@ -118,8 +118,12 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
         }
     }
 
-    func reload() {
-        let previousTitle = items.indices.contains(selectedIndex) ? items[selectedIndex].title : nil
+    /// Sortierrichtung der Liste (Z–A = absteigend). Gepinnte Einträge bleiben oben.
+    var isDescending: Bool { return descending }
+
+    /// `keepSelection: false` (beim Umsortieren) startet wieder oben, statt dem alten Eintrag nachzuspringen.
+    func reload(keepSelection: Bool = true) {
+        let previousTitle = keepSelection && items.indices.contains(selectedIndex) ? items[selectedIndex].title : nil
         var list = provider()
         if descending {
             let pinned = list.filter { $0.pinned }

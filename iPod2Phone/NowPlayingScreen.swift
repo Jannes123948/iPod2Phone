@@ -183,7 +183,10 @@ final class NowPlayingScreen: ScreenView {
         let current = min(player.currentTime, duration)
         elapsedLabel.text = format(current)
         remainingLabel.text = "-" + format(max(0, duration - current))
-        if !(page == .volume || temporaryVolume) {
+        if page == .volume || temporaryVolume {
+            // Folgt auch den Lautstärketasten am iPhone.
+            slider.value = CGFloat(volume.volume)
+        } else {
             slider.value = duration > 0 ? CGFloat(current / duration) : 0
         }
     }
@@ -283,7 +286,9 @@ final class NowPlayingScreen: ScreenView {
         let timeFont = UIFont.monospacedDigitSystemFont(ofSize: max(12, round(H * 0.048)), weight: .regular)
         elapsedLabel.font = timeFont
         remainingLabel.font = timeFont
-        let labelW = ceil(("-00:00" as NSString).size(withAttributes: [.font: timeFont]).width) + 4
+        // Bei Titeln ab 1 Stunde (z. B. Hörbücher) braucht die Zeit "-0:00:00".
+        let sample = Player.shared.duration >= 3600 ? "-0:00:00" : "-00:00"
+        let labelW = ceil((sample as NSString).size(withAttributes: [.font: timeFont]).width) + 4
         let pad = round(W * 0.05)
         elapsedLabel.frame = CGRect(x: pad, y: rowY, width: labelW, height: rowH)
         remainingLabel.frame = CGRect(x: W - pad - labelW, y: rowY, width: labelW, height: rowH)

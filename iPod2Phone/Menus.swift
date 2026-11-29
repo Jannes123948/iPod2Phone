@@ -157,7 +157,10 @@ enum Menus {
                     .asCloud(song.isCloudItem)
                     .asSong(song.persistentID)
                     .onSelect { host in
-                        Player.shared.play(list, startAt: i)
+                        // Warteschlange in der angezeigten Reihenfolge (auch bei Z–A).
+                        let descending = (host.topScreen as? MenuScreen)?.isDescending ?? false
+                        let queue: [MPMediaItem] = descending ? Array(list.reversed()) : list
+                        Player.shared.play(queue, startAt: descending ? list.count - 1 - i : i)
                         host.showNowPlaying()
                     })
             }

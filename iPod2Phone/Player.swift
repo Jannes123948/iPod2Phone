@@ -8,6 +8,8 @@ final class Player {
     let mp = MPMusicPlayerController.systemMusicPlayer
     /// Länge der zuletzt von uns gesetzten Warteschlange (0 = unbekannt).
     private(set) var queueCount = 0
+    /// Zufall wurde nur für eine "Zufällig wiedergeben"-Aktion eingeschaltet (nicht vom Nutzer).
+    private var temporaryShuffle = false
 
     private init() {
         mp.beginGeneratingPlaybackNotifications()
@@ -18,7 +20,14 @@ final class Player {
 
     func play(_ items: [MPMediaItem], startAt index: Int?, shuffle: Bool = false) {
         guard !items.isEmpty else { return }
-        if shuffle { mp.shuffleMode = .songs }
+        if shuffle {
+            if mp.shuffleMode == .off { temporaryShuffle = true }
+            mp.shuffleMode = .songs
+        } else if temporaryShuffle {
+            // Nach "Zufällig wiedergeben" wieder normal abspielen; vom Nutzer gewählter Zufall bleibt.
+            mp.shuffleMode = .off
+            temporaryShuffle = false
+        }
         mp.setQueue(with: MPMediaItemCollection(items: items))
         queueCount = items.count
         if let i = index, items.indices.contains(i) {
@@ -75,10 +84,12 @@ final class Player {
     }
 
     func toggleShuffle() {
+        temporaryShuffle = false
         mp.shuffleMode = (mp.shuffleMode == .songs || mp.shuffleMode == .albums) ? .off : .songs
     }
 
     func cycleShuffle() {
+        temporaryShuffle = false
         switch mp.shuffleMode {
         case .songs: mp.shuffleMode = .albums
         case .albums: mp.shuffleMode = .off
