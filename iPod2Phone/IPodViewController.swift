@@ -19,6 +19,12 @@ final class IPodViewController: UIViewController {
 
     private var stack: [ScreenView] = []
     private var animating = false
+    private let swipeBack = UISwipeGestureRecognizer()
+    private let toast = UILabel()
+    private var toastWork: DispatchWorkItem?
+
+    /// Tastensperre (MENU halten): Rad und Bildschirm reagieren nicht.
+    private(set) var locked = false
 
     /// Der gerade sichtbare Bildschirm.
     var topScreen: ScreenView? { return stack.last }
@@ -49,9 +55,19 @@ final class IPodViewController: UIViewController {
         view.addSubview(bezel)
         view.addSubview(wheel)
 
-        let swipeBack = UISwipeGestureRecognizer(target: self, action: #selector(swipedBack))
+        swipeBack.addTarget(self, action: #selector(swipedBack))
         swipeBack.direction = .right
         screen.addGestureRecognizer(swipeBack)
+
+        toast.numberOfLines = 0
+        toast.textAlignment = .center
+        toast.textColor = .white
+        toast.backgroundColor = UIColor(white: 0, alpha: 0.78)
+        toast.layer.cornerRadius = 8
+        toast.clipsToBounds = true
+        toast.alpha = 0
+        toast.isUserInteractionEnabled = false
+        screen.addSubview(toast)
 
         setupWheel()
         motion.onChange = { [weak self] _, _ in self?.updateLight() }
@@ -77,12 +93,17 @@ final class IPodViewController: UIViewController {
 
     private func setupWheel() {
         wheel.onRotate = { [weak self] steps in
+            guard let self = self, !self.locked else { return }
             Feedback.tick()
-            self?.stack.last?.wheelRotated(steps)
+            self.stack.last?.wheelRotated(steps)
         }
         wheel.onPress = { [weak self] button in
-            Feedback.press()
             guard let self = self else { return }
+            if self.locked {
+                self.showToast(L("Gesperrt – MENU halten zum Entsperren"))
+                return
+            }
+            Feedback.press()
             switch button {
             case .menu: self.pop()
             case .center: self.stack.last?.centerPressed()
@@ -91,17 +112,70 @@ final class IPodViewController: UIViewController {
             case .previous: Player.shared.previous()
             }
         }
-        wheel.onHoldBegan = { button in
+        wheel.onHoldBegan = { [weak self] button in
+            guard let self = self else { return }
+            if button == .menu {
+                Feedback.press()
+                self.toggleLock()
+                return
+            }
+            guard !self.locked else { return }
             Feedback.press()
-            if button == .next {
-                Player.shared.mp.beginSeekingForward()
-            } else if button == .previous {
-                Player.shared.mp.beginSeekingBackward()
+            switch button {
+            case .next: Player.shared.mp.beginSeekingForward()
+            case .previous: Player.shared.mp.beginSeekingBackward()
+            case .center: self.stack.last?.centerHeld()
+            default: break
             }
         }
-        wheel.onHoldEnded = { _ in
-            Player.shared.mp.endSeeking()
+        wheel.onHoldEnded = { button in
+            if button == .next || button == .previous {
+                Player.shared.mp.endSeeking()
+            }
         }
+    }
+
+    // MARK: Tastensperre + Hinweise
+
+    func toggleLock() {
+        locked.toggle()
+        content.isUserInteractionEnabled = !locked
+        swipeBack.isEnabled = !locked
+        statusBar.locked = locked
+        showToast(locked ? L("Gesperrt – MENU halten zum Entsperren") : L("Entsperrt"))
+    }
+
+    /// Kurze Einblendung mitten auf dem Bildschirm.
+    func showToast(_ text: String) {
+        let b = screen.bounds
+        guard b.width > 0 else { return }
+        toast.text = text
+        toast.font = UIFont.systemFont(ofSize: max(13, round(b.height * 0.05)), weight: .semibold)
+        let maxW = b.width * 0.85
+        let fit = toast.sizeThatFits(CGSize(width: maxW - 24, height: .greatestFiniteMagnitude))
+        let w = min(maxW, ceil(fit.width) + 24), h = ceil(fit.height) + 16
+        toast.frame = CGRect(x: round((b.width - w) / 2), y: round((b.height - h) / 2), width: w, height: h)
+        screen.bringSubviewToFront(toast)
+        toastWork?.cancel()
+        UIView.animate(withDuration: 0.15) { self.toast.alpha = 1 }
+        let work = DispatchWorkItem { [weak self] in
+            UIView.animate(withDuration: 0.3) { self?.toast.alpha = 0 }
+        }
+        toastWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: work)
+    }
+
+    /// Navigation neu aufbauen (z. B. nach Sprachwechsel): Hauptmenü + `path`.
+    func rebuild(path: [ScreenView]) {
+        guard !animating else { return }
+        stack.forEach {
+            $0.removeFromSuperview()
+            $0.didDisappear()
+        }
+        stack = []
+        push(Menus.main(slideshow: slideshow), animated: false)
+        path.forEach { push($0, animated: false) }
+        applyTheme()
     }
 
     /// Gehäuse, Rad, Bildschirm und Systemfarbe neu anwenden (sofort sichtbar).

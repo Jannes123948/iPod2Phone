@@ -4,6 +4,14 @@ import MediaPlayer
 /// Die iPod-Statusleiste: Titel links, Uhrzeit in der Mitte, Lautsprecher/Wiedergabe/Akku rechts.
 final class StatusBarView: UIView {
     var title: String = "" { didSet { titleLabel.text = title } }
+    /// Schloss-Symbol bei aktiver Tastensperre.
+    var locked = false {
+        didSet {
+            lockView.isHidden = !locked
+            setNeedsLayout()
+        }
+    }
+    private let lockView = UIImageView(image: Icons.image(size: CGSize(width: 10, height: 13), Icons.lock))
 
     private let titleLabel = UILabel()
     private let timeLabel = UILabel()
@@ -33,7 +41,9 @@ final class StatusBarView: UIView {
         speakerView.image = StatusBarView.speakerImage
         stateView.contentMode = .scaleAspectFit
         speakerView.contentMode = .scaleAspectFit
-        [titleLabel, timeLabel, speakerView, stateView, battery].forEach(addSubview)
+        lockView.contentMode = .scaleAspectFit
+        lockView.isHidden = true
+        [titleLabel, timeLabel, speakerView, stateView, battery, lockView].forEach(addSubview)
 
         UIDevice.current.isBatteryMonitoringEnabled = true
         NotificationCenter.default.addObserver(self, selector: #selector(updateBattery),
@@ -64,6 +74,7 @@ final class StatusBarView: UIView {
         timeLabel.textColor = p.statusText
         speakerView.tintColor = p.statusText
         stateView.tintColor = p.statusText
+        lockView.tintColor = p.statusText
         battery.color = p.statusText
     }
 
@@ -113,6 +124,9 @@ final class StatusBarView: UIView {
         let icon = h * 0.45
         stateView.frame = CGRect(x: battery.frame.minX - icon - h * 0.45, y: (h - icon) / 2, width: icon, height: icon)
         speakerView.frame = CGRect(x: stateView.frame.minX - icon - h * 0.4, y: (h - icon) / 2, width: icon, height: icon)
+        let lockH = h * 0.55
+        lockView.frame = CGRect(x: speakerView.frame.minX - lockH * 0.8 - h * 0.4, y: (h - lockH) / 2,
+                                width: lockH * 0.8, height: lockH)
     }
 }
 

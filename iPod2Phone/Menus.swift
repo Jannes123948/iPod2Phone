@@ -6,32 +6,35 @@ enum Menus {
     // MARK: Hauptmenü
 
     static func main(slideshow: ArtworkSlideshowView) -> MenuScreen {
-        let screen = MenuScreen(title: "Menü", sidePanel: slideshow, toolbar: false) {
+        let screen = MenuScreen(title: L("Menü"), sidePanel: slideshow, toolbar: false) {
             var items: [MenuItem] = []
             switch Library.status {
             case .denied, .restricted:
-                items.append(MenuItem("Zugriff erlauben").onSelect { _ in Library.openAppSettings() })
+                items.append(MenuItem(L("Zugriff erlauben")).onSelect { _ in Library.openAppSettings() })
             case .notDetermined:
-                items.append(MenuItem("Zugriff erlauben").onSelect { host in
+                items.append(MenuItem(L("Zugriff erlauben")).onSelect { host in
                     Library.requestAccess { _ in host.libraryAccessChanged() }
                 })
             default:
                 break
             }
             items += [
-                MenuItem("Wiedergabelisten").onSelect { $0.push(playlists()) },
-                MenuItem("Interpreten").onSelect { $0.push(artists()) },
-                MenuItem("Alben").onSelect { $0.push(albums()) },
-                MenuItem("Titel").onSelect { $0.push(songs(title: "Titel") { Library.songs() }) },
-                MenuItem("Genres").onSelect { $0.push(genres()) },
-                MenuItem("Einstellungen").onSelect { $0.push(settings()) },
-                MenuItem("Titel mischen").onSelect { host in
+                MenuItem(L("Wiedergabelisten")).onSelect { $0.push(playlists()) },
+                MenuItem(L("Interpreten")).onSelect { $0.push(artists()) },
+                MenuItem(L("Alben")).onSelect { $0.push(albums()) },
+                MenuItem(L("Titel")).onSelect { $0.push(songs(title: L("Titel")) { Library.songs() }) },
+                MenuItem(L("Genres")).onSelect { $0.push(genres()) },
+                MenuItem(L("Podcasts")).onSelect { $0.push(podcasts()) },
+                MenuItem(L("Hörbücher")).onSelect { $0.push(audiobooks()) },
+                MenuItem(L("Extras")).onSelect { $0.push(extras()) },
+                MenuItem(L("Einstellungen")).onSelect { $0.push(settings()) },
+                MenuItem(L("Titel mischen")).onSelect { host in
                     Player.shared.shuffleAll()
                     host.showNowPlaying()
                 }
             ]
             if Player.shared.nowPlayingItem != nil {
-                items.append(MenuItem("Wird wiedergegeben").onSelect { $0.showNowPlaying() })
+                items.append(MenuItem(L("Wird wiedergegeben")).onSelect { $0.showNowPlaying() })
             }
             return items
         }
@@ -39,33 +42,59 @@ enum Menus {
         return screen
     }
 
+    // MARK: Als Nächstes spielen
+
+    /// Titel hinter den aktuellen Titel hängen und kurz bestätigen.
+    static func queueNext(_ items: [MPMediaItem], _ host: IPodViewController) {
+        guard !items.isEmpty else { return }
+        let wasPlaying = Player.shared.nowPlayingItem != nil
+        Player.shared.playNext(items)
+        host.showToast(wasPlaying ? L("Spielt als Nächstes") : L("Wird wiedergegeben"))
+    }
+
     // MARK: Mediathek
 
     static func playlists() -> MenuScreen {
-        return MenuScreen(title: "Wiedergabelisten", thumbnails: true, sortable: true) {
-            Library.playlists().map { (list: MPMediaPlaylist) -> MenuItem in
-                let name = list.name ?? "Wiedergabeliste"
+        return MenuScreen(title: L("Wiedergabelisten"), thumbnails: true, sortable: true) {
+            var items: [MenuItem] = [
+                smartList(L("Zuletzt hinzugefügt"), icon: Icons.clock) { Library.recentlyAdded() },
+                smartList(L("Meistgespielt"), icon: Icons.star) { Library.mostPlayed() },
+                smartList(L("Zuletzt gespielt"), icon: Icons.clock) { Library.recentlyPlayed() }
+            ]
+            items += Library.playlists().map { (list: MPMediaPlaylist) -> MenuItem in
+                let name = list.name ?? L("Wiedergabeliste")
                 let count = Library.visibleItems(list).count
                 return MenuItem(name)
                     .withArtwork(list.representativeItem)
                     .withDetail { Library.titleCount(count) }
                     .onSelect { $0.push(songs(title: name) { Library.visibleItems(list) }) }
+                    .onHold { queueNext(Library.visibleItems(list), $0) }
             }
+            return items
         }
     }
 
+    /// Intelligente Liste (bleibt oben, Reihenfolge fest vorgegeben).
+    private static func smartList(_ name: String, icon: @escaping (CGRect) -> UIBezierPath,
+                                  _ load: @escaping () -> [MPMediaItem]) -> MenuItem {
+        return MenuItem(name)
+            .withIcon(Icons.settingsIcon(icon))
+            .asPinned()
+            .onSelect { $0.push(songs(title: name, sortable: false, load)) }
+    }
+
     static func artists() -> MenuScreen {
-        return MenuScreen(title: "Interpreten", thumbnails: true, sortable: true) {
+        return MenuScreen(title: L("Interpreten"), thumbnails: true, sortable: true) {
             var items: [MenuItem] = []
             let comps = Library.compilations()
             if !comps.isEmpty {
-                items.append(MenuItem("Compilations")
+                items.append(MenuItem(L("Compilations"))
                     .withArtwork(comps.first?.representativeItem)
-                    .onSelect { $0.push(albumList(title: "Compilations", albums: { Library.compilations() },
+                    .onSelect { $0.push(albumList(title: L("Compilations"), albums: { Library.compilations() },
                                                   allSongs: { Library.compilations().flatMap { $0.items } })) })
             }
             items += Library.artists().map { (col: MPMediaItemCollection) -> MenuItem in
-                let name = col.representativeItem?.artist ?? "Unbekannter Interpret"
+                let name = col.representativeItem?.artist ?? L("Unbekannter Interpret")
                 let filter = Library.artistFilter(col.representativeItem?.artistPersistentID ?? 0)
                 return MenuItem(name)
                     .withArtwork(col.representativeItem)
@@ -77,9 +106,9 @@ enum Menus {
     }
 
     static func genres() -> MenuScreen {
-        return MenuScreen(title: "Genres", thumbnails: true, sortable: true) {
+        return MenuScreen(title: L("Genres"), thumbnails: true, sortable: true) {
             Library.genres().map { (col: MPMediaItemCollection) -> MenuItem in
-                let name = col.representativeItem?.genre ?? "Unbekanntes Genre"
+                let name = col.representativeItem?.genre ?? L("Unbekanntes Genre")
                 let filter = Library.genreFilter(col.representativeItem?.genrePersistentID ?? 0)
                 return MenuItem(name)
                     .withArtwork(col.representativeItem)
@@ -89,13 +118,44 @@ enum Menus {
         }
     }
 
+    static func podcasts() -> MenuScreen {
+        return MenuScreen(title: L("Podcasts"), thumbnails: true, sortable: true) {
+            Library.podcasts().map { (col: MPMediaItemCollection) -> MenuItem in
+                let item = col.representativeItem
+                let name = item?.podcastTitle ?? item?.albumTitle ?? L("Podcast")
+                return MenuItem(name)
+                    .withSubtitle(item?.artist)
+                    .withArtwork(item)
+                    .withDetail { Library.titleCount(col.count) }
+                    .onSelect { $0.push(songs(title: name, sortable: false) { col.items }) }
+                    .onHold { queueNext(col.items, $0) }
+            }
+        }
+    }
+
+    static func audiobooks() -> MenuScreen {
+        return MenuScreen(title: L("Hörbücher"), thumbnails: true, sortable: true) {
+            Library.audiobooks().map { (col: MPMediaItemCollection) -> MenuItem in
+                let item = col.representativeItem
+                let name = item?.albumTitle ?? item?.title ?? L("Hörbuch")
+                return MenuItem(name)
+                    .withSubtitle(item?.albumArtist ?? item?.artist)
+                    .withArtwork(item)
+                    .withDetail { Library.titleCount(col.count) }
+                    .onSelect { $0.push(songs(title: name, sortable: false) { col.items }) }
+                    .onHold { queueNext(col.items, $0) }
+            }
+        }
+    }
+
     /// "Alle Titel" + Alben (für Interpret, Genre, Compilations).
     static func albumList(title: String,
                           albums: @escaping () -> [MPMediaItemCollection],
                           allSongs: @escaping () -> [MPMediaItem]) -> MenuScreen {
         return MenuScreen(title: title, thumbnails: true, sortable: true) {
-            var items = [MenuItem("Alle Titel").withIcon(Icons.noteImage).asPinned()
-                .onSelect { $0.push(songs(title: title, allSongs)) }]
+            var items = [MenuItem(L("Alle Titel")).withIcon(Icons.noteImage).asPinned()
+                .onSelect { $0.push(songs(title: title, allSongs)) }
+                .onHold { queueNext(allSongs(), $0) }]
             items += albums().map(albumItem)
             return items
         }
@@ -115,31 +175,33 @@ enum Menus {
                 albumSongs(album)
             }
         }
-        return MenuScreen(title: "Alben", thumbnails: true, sortable: true, extraButtons: [toggle]) {
+        return MenuScreen(title: L("Alben"), thumbnails: true, sortable: true, extraButtons: [toggle]) {
             Library.albums().map(albumItem)
         }
     }
 
     private static func albumItem(_ col: MPMediaItemCollection) -> MenuItem {
         let item = col.representativeItem
-        return MenuItem(item?.albumTitle ?? "Unbekanntes Album")
+        return MenuItem(item?.albumTitle ?? L("Unbekanntes Album"))
             .withSubtitle(item?.albumArtist ?? item?.artist)
             .withArtwork(item)
             .withDetail { Library.titleCount(col.count) }
             .onSelect { $0.push(albumSongs(col)) }
+            .onHold { queueNext(col.items, $0) }
     }
 
     static func albumSongs(_ col: MPMediaItemCollection) -> MenuScreen {
-        return songs(title: col.representativeItem?.albumTitle ?? "Album") { col.items }
+        return songs(title: col.representativeItem?.albumTitle ?? L("Album")) { col.items }
     }
 
-    static func songs(title: String, _ load: @escaping () -> [MPMediaItem]) -> MenuScreen {
-        return MenuScreen(title: title, thumbnails: true, sortable: true) {
+    /// Titelliste. `sortable: false` für Listen mit fester Reihenfolge (intelligente Listen, Podcasts, Hörbücher).
+    static func songs(title: String, sortable: Bool = true, _ load: @escaping () -> [MPMediaItem]) -> MenuScreen {
+        return MenuScreen(title: title, thumbnails: true, sortable: sortable) {
             let list = load()
             guard !list.isEmpty else { return [] }
             var items: [MenuItem] = []
             if list.count > 1 {
-                items.append(MenuItem("Zufällig wiedergeben")
+                items.append(MenuItem(L("Zufällig wiedergeben"))
                     .withIcon(Icons.shuffleSmall)
                     .withAccessory(.none)
                     .asPinned()
@@ -149,9 +211,9 @@ enum Menus {
                     })
             }
             for (i, song) in list.enumerated() {
-                let artist = song.artist ?? "Unbekannter Interpret"
+                let artist = song.artist ?? L("Unbekannter Interpret")
                 let sub = song.albumTitle.map { "\(artist) — \($0)" } ?? artist
-                items.append(MenuItem(song.title ?? "Unbekannter Titel")
+                items.append(MenuItem(song.title ?? L("Unbekannter Titel"))
                     .withSubtitle(sub)
                     .withArtwork(song)
                     .asCloud(song.isCloudItem)
@@ -162,9 +224,28 @@ enum Menus {
                         let queue: [MPMediaItem] = descending ? Array(list.reversed()) : list
                         Player.shared.play(queue, startAt: descending ? list.count - 1 - i : i)
                         host.showNowPlaying()
-                    })
+                    }
+                    .onHold { queueNext([song], $0) })
             }
             return items
+        }
+    }
+
+    // MARK: Extras
+
+    static func extras() -> MenuScreen {
+        return MenuScreen(title: L("Extras")) {
+            [
+                MenuItem(L("Uhr"))
+                    .withIcon(Icons.settingsIcon(Icons.clock))
+                    .onSelect { $0.push(ClockScreen()) },
+                MenuItem(L("Stoppuhr"))
+                    .withIcon(Icons.settingsIcon(Icons.stopwatch))
+                    .onSelect { $0.push(StopwatchScreen()) },
+                MenuItem(L("Blöcke"))
+                    .withIcon(Icons.settingsIcon(Icons.game))
+                    .onSelect { $0.push(BlocksGameScreen()) }
+            ]
         }
     }
 
@@ -172,37 +253,41 @@ enum Menus {
 
     static func settings() -> MenuScreen {
         var cacheCleared = false
-        let screen = MenuScreen(title: "Einstellungen") {
+        let screen = MenuScreen(title: L("Einstellungen")) {
             [
-                MenuItem("Musikquelle")
+                MenuItem(L("Musikquelle"))
                     .withIcon(Icons.settingsIcon(Icons.database))
-                    .withDetail { "Mediathek" }
+                    .withDetail { L("Mediathek") }
                     .withAccessory(.none),
-                MenuItem("Cloud-Titel ausblenden")
+                MenuItem(L("Cloud-Titel ausblenden"))
                     .withIcon(Icons.settingsIcon(Icons.cloud))
                     .withAccessory(.toggle({ Settings.hideCloud }))
                     .onSelect { host in
                         Settings.hideCloud.toggle()
                         host.libraryAccessChanged()
                     },
-                MenuItem("Verhalten")
+                MenuItem(L("Verhalten"))
                     .withIcon(Icons.settingsIcon(Icons.sliders))
                     .onSelect { $0.push(behavior()) },
-                MenuItem("Darstellung")
+                MenuItem(L("Darstellung"))
                     .withIcon(Icons.settingsIcon(Icons.palette))
                     .onSelect { $0.push(appearance()) },
-                MenuItem("Einstellungen zurücksetzen")
+                MenuItem(L("Sprache"))
+                    .withIcon(Icons.settingsIcon(Icons.globe))
+                    .withDetail { Settings.language.name }
+                    .onSelect { $0.push(language()) },
+                MenuItem(L("Einstellungen zurücksetzen"))
                     .withIcon(Icons.settingsIcon(Icons.reset))
                     .onSelect { $0.push(resetConfirm()) },
-                MenuItem("Cache leeren")
+                MenuItem(L("Cache leeren"))
                     .withIcon(Icons.settingsIcon(Icons.trash))
-                    .withDetail { cacheCleared ? "Geleert" : nil }
+                    .withDetail { cacheCleared ? L("Geleert") : nil }
                     .withAccessory(.none)
                     .onSelect { _ in
                         ArtworkCache.clear()
                         cacheCleared = true
                     },
-                MenuItem("Version")
+                MenuItem(L("Version"))
                     .withIcon(Icons.settingsIcon(Icons.info))
                     .withDetail { Settings.version }
                     .withAccessory(.none)
@@ -214,60 +299,76 @@ enum Menus {
 
     static func behavior() -> MenuScreen {
         let p = Player.shared
-        return MenuScreen(title: "Verhalten") {
+        return MenuScreen(title: L("Verhalten")) {
             [
-                MenuItem("Zufällig").withDetail { p.shuffleText }.withAccessory(.none).onSelect { _ in p.cycleShuffle() },
-                MenuItem("Wiederholen").withDetail { p.repeatText }.withAccessory(.none).onSelect { _ in p.cycleRepeat() },
-                MenuItem("Klickgeräusch").withAccessory(.toggle({ Settings.clickSound })).onSelect { _ in Settings.clickSound.toggle() },
-                MenuItem("Vibration").withAccessory(.toggle({ Settings.haptics })).onSelect { _ in Settings.haptics.toggle() }
+                MenuItem(L("Zufällig")).withDetail { p.shuffleText }.withAccessory(.none).onSelect { _ in p.cycleShuffle() },
+                MenuItem(L("Wiederholen")).withDetail { p.repeatText }.withAccessory(.none).onSelect { _ in p.cycleRepeat() },
+                MenuItem(L("Klickgeräusch")).withAccessory(.toggle({ Settings.clickSound })).onSelect { _ in Settings.clickSound.toggle() },
+                MenuItem(L("Vibration")).withAccessory(.toggle({ Settings.haptics })).onSelect { _ in Settings.haptics.toggle() },
+                MenuItem(L("Tastensperre")).withDetail { L("MENU halten") }.withAccessory(.none).onSelect { $0.toggleLock() }
             ]
         }
     }
 
     static func appearance() -> MenuScreen {
-        let screen = MenuScreen(title: "Darstellung") {
+        let screen = MenuScreen(title: L("Darstellung")) {
             [
-                MenuItem("Gerätefarbe")
+                MenuItem(L("Gerätefarbe"))
                     .withIcon(Icons.settingsIcon(Icons.device))
                     .withDetail { Settings.deviceColor.name }
-                    .onSelect { $0.push(choice(title: "Gerätefarbe", options: DeviceColor.allCases, name: { $0.name },
+                    .onSelect { $0.push(choice(title: L("Gerätefarbe"), options: DeviceColor.allCases, name: { $0.name },
                                                get: { Settings.deviceColor }, set: { Settings.deviceColor = $0 })) },
-                MenuItem("Radfarbe")
+                MenuItem(L("Radfarbe"))
                     .withIcon(Icons.settingsIcon(Icons.wheel))
                     .withDetail { Settings.wheelColor.name }
-                    .onSelect { $0.push(choice(title: "Radfarbe", options: WheelColor.allCases, name: { $0.name },
+                    .onSelect { $0.push(choice(title: L("Radfarbe"), options: WheelColor.allCases, name: { $0.name },
                                                get: { Settings.wheelColor }, set: { Settings.wheelColor = $0 })) },
-                MenuItem("Systemfarbe")
+                MenuItem(L("Systemfarbe"))
                     .withIcon(Icons.settingsIcon(Icons.drop))
                     .withDetail { Settings.accentColor.name }
-                    .onSelect { $0.push(choice(title: "Systemfarbe", options: AccentColor.allCases, name: { $0.name },
+                    .onSelect { $0.push(choice(title: L("Systemfarbe"), options: AccentColor.allCases, name: { $0.name },
                                                get: { Settings.accentColor }, set: { Settings.accentColor = $0 })) },
-                MenuItem("Gehäuse")
+                MenuItem(L("Gehäuse"))
                     .withIcon(Icons.settingsIcon(Icons.device))
                     .withDetail { Settings.caseFinish.name }
-                    .onSelect { $0.push(choice(title: "Gehäuse", options: CaseFinish.allCases, name: { $0.name },
+                    .onSelect { $0.push(choice(title: L("Gehäuse"), options: CaseFinish.allCases, name: { $0.name },
                                                get: { Settings.caseFinish }, set: { Settings.caseFinish = $0 })) },
-                MenuItem("Lichteffekt")
+                MenuItem(L("Lichteffekt"))
                     .withIcon(Icons.settingsIcon(Icons.sun))
                     .withAccessory(.toggle({ Settings.motionLight }))
                     .onSelect { host in
                         Settings.motionLight.toggle()
                         host.applyTheme()
                     },
-                MenuItem("Bildschirm")
+                MenuItem(L("Bildschirm"))
                     .withIcon(Icons.settingsIcon(Icons.screen))
                     .withDetail { Settings.screenStyle.name }
-                    .onSelect { $0.push(choice(title: "Bildschirm", options: ScreenStyle.allCases, name: { $0.name },
+                    .onSelect { $0.push(choice(title: L("Bildschirm"), options: ScreenStyle.allCases, name: { $0.name },
                                                get: { Settings.screenStyle }, set: { Settings.screenStyle = $0 })) },
-                MenuItem("Alben anzeigen als")
+                MenuItem(L("Alben anzeigen als"))
                     .withIcon(Icons.settingsIcon(Icons.coverFlow))
-                    .withDetail { Settings.albumsCoverFlow ? "Cover Flow" : "Liste" }
+                    .withDetail { Settings.albumsCoverFlow ? L("Cover Flow") : L("Liste") }
                     .withAccessory(.none)
                     .onSelect { _ in Settings.albumsCoverFlow.toggle() }
             ]
         }
         screen.reloadsOnAppear = true
         return screen
+    }
+
+    /// Sprachauswahl. Nach dem Wechsel wird die Navigation in der neuen Sprache neu aufgebaut.
+    static func language() -> MenuScreen {
+        return MenuScreen(title: L("Sprache")) {
+            Language.allCases.map { (lang: Language) -> MenuItem in
+                MenuItem(lang.name)
+                    .withAccessory(.check({ Settings.language == lang }))
+                    .onSelect { host in
+                        guard Settings.language != lang else { return }
+                        Settings.language = lang
+                        host.rebuild(path: [settings(), language()])
+                    }
+            }
+        }
     }
 
     /// Auswahlliste mit Häkchen; Änderungen werden sofort sichtbar.
@@ -286,15 +387,15 @@ enum Menus {
     }
 
     static func resetConfirm() -> MenuScreen {
-        return MenuScreen(title: "Zurücksetzen?") {
+        return MenuScreen(title: L("Zurücksetzen?")) {
             [
-                MenuItem("Abbrechen").withAccessory(.none).onSelect { $0.pop() },
-                MenuItem("Einstellungen zurücksetzen").withAccessory(.none).onSelect { host in
+                MenuItem(L("Abbrechen")).withAccessory(.none).onSelect { $0.pop() },
+                MenuItem(L("Einstellungen zurücksetzen")).withAccessory(.none).onSelect { host in
                     Settings.reset()
                     ArtworkCache.clear()
-                    host.applyTheme()
                     host.libraryAccessChanged()
-                    host.pop()
+                    // Neu aufbauen, falls sich die Sprache geändert hat.
+                    host.rebuild(path: [settings()])
                 }
             ]
         }

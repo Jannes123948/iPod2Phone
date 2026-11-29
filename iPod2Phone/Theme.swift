@@ -35,15 +35,15 @@ enum DeviceColor: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .silver: return "Silber"
-        case .black: return "Schwarz"
-        case .spaceGray: return "Space Grau"
-        case .red: return "Rot"
-        case .blue: return "Blau"
-        case .green: return "Grün"
-        case .gold: return "Gold"
-        case .rose: return "Rosé"
-        case .purple: return "Lila"
+        case .silver: return L("Silber")
+        case .black: return L("Schwarz")
+        case .spaceGray: return L("Space Grau")
+        case .red: return L("Rot")
+        case .blue: return L("Blau")
+        case .green: return L("Grün")
+        case .gold: return L("Gold")
+        case .rose: return L("Rosé")
+        case .purple: return L("Lila")
         }
     }
 
@@ -69,10 +69,10 @@ enum WheelColor: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .auto: return "Automatisch"
-        case .white: return "Weiß"
-        case .black: return "Schwarz"
-        case .gray: return "Grau"
+        case .auto: return L("Automatisch")
+        case .white: return L("Weiß")
+        case .black: return L("Schwarz")
+        case .gray: return L("Grau")
         }
     }
 }
@@ -82,13 +82,13 @@ enum AccentColor: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .blue: return "Blau"
-        case .green: return "Grün"
-        case .orange: return "Orange"
-        case .red: return "Rot"
-        case .pink: return "Pink"
-        case .purple: return "Lila"
-        case .graphite: return "Graphit"
+        case .blue: return L("Blau")
+        case .green: return L("Grün")
+        case .orange: return L("Orange")
+        case .red: return L("Rot")
+        case .pink: return L("Pink")
+        case .purple: return L("Lila")
+        case .graphite: return L("Graphit")
         }
     }
 
@@ -110,9 +110,9 @@ enum CaseFinish: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .classic: return "Klassisch"
-        case .matte: return "Matt"
-        case .glossy: return "Glänzend"
+        case .classic: return L("Klassisch")
+        case .matte: return L("Matt")
+        case .glossy: return L("Glänzend")
         }
     }
 

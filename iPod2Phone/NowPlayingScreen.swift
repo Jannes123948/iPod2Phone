@@ -15,6 +15,9 @@ final class NowPlayingScreen: ScreenView {
     private let artistLabel = UILabel()
     private let albumLabel = UILabel()
     private let countLabel = UILabel()
+    /// Bewertung (nur Anzeige, iOS erlaubt Apps nicht, sie zu ändern).
+    private let ratingLabel = UILabel()
+    private var hasRating = false
     private let elapsedLabel = UILabel()
     private let remainingLabel = UILabel()
     private let artStage = UIView()
@@ -68,7 +71,8 @@ final class NowPlayingScreen: ScreenView {
         [speakerLow, speakerHigh].forEach { $0.contentMode = .scaleAspectFit }
         dots.count = Page.allCases.count
 
-        [artStage, titleLabel, artistLabel, albumLabel, countLabel, lyricsView,
+        ratingLabel.isHidden = true
+        [artStage, titleLabel, artistLabel, albumLabel, countLabel, ratingLabel, lyricsView,
          elapsedLabel, slider, remainingLabel, speakerLow, speakerHigh, dots].forEach(addSubview)
 
         showsToolbar = true
@@ -88,7 +92,7 @@ final class NowPlayingScreen: ScreenView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override var title: String { return "Wird wiedergegeben" }
+    override var title: String { return L("Wird wiedergegeben") }
 
     override func willAppear() {
         refreshItem()
@@ -117,6 +121,7 @@ final class NowPlayingScreen: ScreenView {
         artistLabel.textColor = p.secondaryText
         albumLabel.textColor = p.secondaryText
         countLabel.textColor = p.secondaryText
+        ratingLabel.textColor = Palette.accent
         elapsedLabel.textColor = p.text
         remainingLabel.textColor = p.text
         lyricsView.textColor = p.text
@@ -143,28 +148,38 @@ final class NowPlayingScreen: ScreenView {
     func refreshItem() {
         let player = Player.shared
         guard let item = player.nowPlayingItem else {
-            titleLabel.text = "Keine Wiedergabe"
-            artistLabel.text = "Wähle Musik im Menü"
+            titleLabel.text = L("Keine Wiedergabe")
+            artistLabel.text = L("Wähle Musik im Menü")
             albumLabel.text = nil
             lyricsView.text = nil
+            setRating(0)
             setArtwork(nil)
             currentItemID = nil
             refreshTime()
             setNeedsLayout()
             return
         }
-        titleLabel.text = item.title ?? "Unbekannter Titel"
-        artistLabel.text = item.artist ?? "Unbekannter Interpret"
+        titleLabel.text = item.title ?? L("Unbekannter Titel")
+        artistLabel.text = item.artist ?? L("Unbekannter Interpret")
         albumLabel.text = item.albumTitle
+        setRating(item.rating)
         if currentItemID != item.persistentID {
             currentItemID = item.persistentID
             setArtwork(ArtworkCache.image(for: item, size: 500))
             let lyrics = item.lyrics?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            lyricsView.text = lyrics.isEmpty ? "Kein Liedtext verfügbar." : lyrics
+            lyricsView.text = lyrics.isEmpty ? L("Kein Liedtext verfügbar.") : lyrics
             lyricsView.setContentOffset(.zero, animated: false)
         }
         refreshTime()
         setNeedsLayout()
+    }
+
+    /// 1–5 Sterne; ohne Bewertung ausgeblendet.
+    private func setRating(_ rating: Int) {
+        let r = max(0, min(5, rating))
+        hasRating = r > 0
+        ratingLabel.text = String(repeating: "\u{2605}", count: r) + String(repeating: "\u{2606}", count: 5 - r)
+        ratingLabel.isHidden = !hasRating || page == .lyrics
     }
 
     private func setArtwork(_ image: UIImage?) {
@@ -259,6 +274,7 @@ final class NowPlayingScreen: ScreenView {
         let lyrics = page == .lyrics
         lyricsView.isHidden = !lyrics
         [artStage, titleLabel, artistLabel, albumLabel, countLabel].forEach { $0.isHidden = lyrics }
+        ratingLabel.isHidden = lyrics || !hasRating
         if showVolume {
             slider.value = CGFloat(volume.volume)
         } else {
@@ -338,11 +354,14 @@ final class NowPlayingScreen: ScreenView {
         let th = min(ceil(titleLabel.sizeThatFits(fit).height), ceil(titleLabel.font.lineHeight * 2.2))
         let lh = ceil(artistLabel.font.lineHeight)
         let gap = round(H * 0.012)
-        let total = th + gap + lh + lh + gap * 3 + lh
+        ratingLabel.font = UIFont.systemFont(ofSize: max(12, round(H * 0.05)))
+        let ratingH = hasRating ? lh : 0
+        let total = th + gap + lh + lh + ratingH + gap * 3 + lh
         var y = artY + (side - total) / 2
         titleLabel.frame = CGRect(x: textX, y: y, width: textW, height: th); y += th + gap
         artistLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh); y += lh
-        albumLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh); y += lh + gap * 3
+        albumLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh); y += lh
+        ratingLabel.frame = CGRect(x: textX, y: y, width: textW, height: ratingH); y += ratingH + gap * 3
         countLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh)
     }
 }

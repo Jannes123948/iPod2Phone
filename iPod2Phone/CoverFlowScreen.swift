@@ -27,7 +27,7 @@ final class CoverFlowScreen: ScreenView {
         titleLabel.textColor = .white
         artistLabel.textAlignment = .center
         artistLabel.textColor = UIColor(white: 0.62, alpha: 1)
-        emptyLabel.text = "Keine Alben"
+        emptyLabel.text = L("Keine Alben")
         emptyLabel.textAlignment = .center
         emptyLabel.textColor = UIColor(white: 0.6, alpha: 1)
         emptyLabel.isHidden = !albums.isEmpty
@@ -51,7 +51,7 @@ final class CoverFlowScreen: ScreenView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override var title: String { return "Alben" }
+    override var title: String { return L("Alben") }
 
     override func willAppear() {
         rebuild()
@@ -106,7 +106,7 @@ final class CoverFlowScreen: ScreenView {
             return
         }
         let item = albums[index].representativeItem
-        titleLabel.text = item?.albumTitle ?? "Unbekanntes Album"
+        titleLabel.text = item?.albumTitle ?? L("Unbekanntes Album")
         artistLabel.text = item?.albumArtist ?? item?.artist
     }
 
@@ -180,6 +180,12 @@ final class CoverFlowScreen: ScreenView {
     override func centerPressed() {
         guard albums.indices.contains(index) else { return }
         host?.push(onOpen(albums[index]))
+    }
+
+    /// Mitte halten: Album als Nächstes spielen.
+    override func centerHeld() {
+        guard albums.indices.contains(index), let host = host else { return }
+        Menus.queueNext(albums[index].items, host)
     }
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {

@@ -7,17 +7,22 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 
 ## Funktionen
 
-- Hauptmenü: Wiedergabelisten, Interpreten, Alben, Titel, Genres, Einstellungen, Titel mischen, Wird wiedergegeben
+- Hauptmenü: Wiedergabelisten, Interpreten, Alben, Titel, Genres, Podcasts, Hörbücher, Extras, Einstellungen,
+  Titel mischen, Wird wiedergegeben
 - Rechts im Hauptmenü: aktuelles Cover bzw. Cover-Diashow mit langsamem Zoom
 - **Click Wheel**
   - Drehen → scrollen (mit Klickgeräusch + Vibration, Beschleunigung bei langen Listen)
-  - Mitte → auswählen
-  - MENU → zurück (alternativ: auf dem Bildschirm nach rechts wischen)
+  - Schnell drehen → Buchstaben-Schnellsprung (großer Anfangsbuchstabe wird eingeblendet)
+  - Mitte → auswählen, **Mitte halten** → als Nächstes spielen (Titel, Album, Wiedergabeliste)
+  - MENU → zurück (alternativ: auf dem Bildschirm nach rechts wischen), **MENU halten** → Tastensperre
   - ⏮ / ⏭ → vorheriger/nächster Titel, gedrückt halten = spulen
   - ⏯ → Wiedergabe/Pause
-- **Wird wiedergegeben**: Cover mit Spiegelung, Titel/Interpret/Album, „3 von 12“, Fortschritt.
-  Rad drehen = Lautstärke, Mitte drücken = Spulmodus (5-s-Schritte)
-- Einstellungen: Zufällig (Aus/Titel/Alben), Wiederholen (Aus/Eins/Alle), Klickgeräusch, Vibration, Gehäuse (Silber/Schwarz)
+- **Wiedergabelisten** mit intelligenten Listen: Zuletzt hinzugefügt, Meistgespielt (Top 25), Zuletzt gespielt
+- **Wird wiedergegeben**: Cover mit Spiegelung, Titel/Interpret/Album, Bewertung (Sterne), „3 / 12“, Fortschritt,
+  Spulen, Lautstärke, Liedtext
+- **Extras**: Uhr, Stoppuhr (mit Runden), Spiel „Blöcke“ (Ball und Schläger, Rad steuert)
+- Einstellungen: Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung (Farben, Gehäuse, Lichteffekt beim
+  Bewegen des iPhones, Bildschirm hell/dunkel, Alben als Cover Flow/Liste), Sprache (Deutsch/Englisch)
 - Wiedergabe läuft über den System-Musikplayer, spielt also im Hintergrund weiter und erscheint im Kontrollzentrum
 
 > Hinweis: Apple Music wird über die **Mediathek** angesprochen. Titel aus dem Apple-Music-Katalog,

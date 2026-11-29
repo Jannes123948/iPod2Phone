@@ -22,6 +22,8 @@ struct MenuItem {
     var artworkItem: MPMediaItem?
     var icon: UIImage?
     var action: ((IPodViewController) -> Void)?
+    /// Mitte halten / lange antippen (z. B. "Als Nächstes spielen").
+    var holdAction: ((IPodViewController) -> Void)?
 
     init(_ title: String) {
         self.title = title
@@ -37,6 +39,7 @@ struct MenuItem {
     func asPinned() -> MenuItem { var c = self; c.pinned = true; return c }
     func asDisabled() -> MenuItem { var c = self; c.enabled = false; c.accessory = .none; return c }
     func onSelect(_ a: @escaping (IPodViewController) -> Void) -> MenuItem { var c = self; c.action = a; return c }
+    func onHold(_ a: @escaping (IPodViewController) -> Void) -> MenuItem { var c = self; c.holdAction = a; return c }
 }
 
 /// Eine iPod-Liste mit farbigem Auswahlbalken.
@@ -55,6 +58,11 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
     private let tableView = UITableView(frame: .zero, style: .plain)
     private var lastStep: CFTimeInterval = 0
     private var streak = 0
+    /// Buchstaben-Schnellsprung beim schnellen Drehen (nur in sortierten Listen).
+    private let letterJump: Bool
+    private var lastJump: CFTimeInterval = 0
+    private let letterBadge = UILabel()
+    private var badgeWork: DispatchWorkItem?
 
     init(title: String,
          sidePanel: UIView? = nil,
@@ -67,6 +75,7 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
         self.provider = provider
         self.sidePanel = sidePanel
         self.showsThumbnails = thumbnails
+        self.letterJump = sortable
         super.init(frame: .zero)
 
         tableView.dataSource = self
@@ -78,6 +87,19 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
         tableView.register(MenuCell.self, forCellReuseIdentifier: "cell")
         addSubview(tableView)
         if let side = sidePanel { addSubview(side) }
+
+        letterBadge.textAlignment = .center
+        letterBadge.textColor = .white
+        letterBadge.backgroundColor = UIColor(white: 0, alpha: 0.72)
+        letterBadge.layer.cornerRadius = 10
+        letterBadge.clipsToBounds = true
+        letterBadge.alpha = 0
+        letterBadge.isUserInteractionEnabled = false
+        addSubview(letterBadge)
+
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
+        hold.minimumPressDuration = 0.6
+        tableView.addGestureRecognizer(hold)
 
         showsToolbar = toolbar
         var right = extraButtons
@@ -129,7 +151,7 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
             let pinned = list.filter { $0.pinned }
             list = pinned + list.filter { !$0.pinned }.reversed()
         }
-        items = list.isEmpty ? [MenuItem("Keine Einträge").asDisabled()] : list
+        items = list.isEmpty ? [MenuItem(L("Keine Einträge")).asDisabled()] : list
         if let t = previousTitle, let i = items.firstIndex(where: { $0.title == t }) {
             selectedIndex = i
         }
@@ -151,6 +173,11 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
         } else {
             tableView.frame = c
         }
+        let badge = round(min(tableView.frame.width, tableView.frame.height) * 0.42)
+        letterBadge.font = UIFont.systemFont(ofSize: round(badge * 0.62), weight: .bold)
+        letterBadge.frame = CGRect(x: tableView.frame.midX - badge / 2, y: tableView.frame.midY - badge / 2,
+                                   width: badge, height: badge)
+        bringSubviewToFront(letterBadge)
         let rowsVisible: CGFloat = showsToolbar ? 6.6 : 7.2
         let rh = max(30, floor(c.height / rowsVisible))
         if c.height > 0, tableView.rowHeight != rh {
@@ -166,6 +193,15 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
         let now = CACurrentMediaTime()
         streak = (now - lastStep < 0.09) ? streak + 1 : 0
         lastStep = now
+        // Schnell gedreht: von Buchstabe zu Buchstabe springen, Buchstabe groß einblenden.
+        if letterJump && items.count > 40 && streak > 10 {
+            guard now - lastJump > 0.12 else { return }
+            lastJump = now
+            let target = letterTarget(delta > 0 ? 1 : -1)
+            setSelected(target)
+            showLetter(letter(at: target))
+            return
+        }
         var mult = 1
         if items.count > 60 && streak > 8 { mult = streak > 25 ? 6 : 2 }
         setSelected(max(0, min(items.count - 1, selectedIndex + delta * mult)))
@@ -173,6 +209,69 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
 
     override func centerPressed() {
         activate(selectedIndex)
+    }
+
+    override func centerHeld() {
+        hold(selectedIndex)
+    }
+
+    @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
+        guard g.state == .began,
+              let path = tableView.indexPathForRow(at: g.location(in: tableView)) else { return }
+        Feedback.press()
+        setSelected(path.row)
+        hold(path.row)
+    }
+
+    /// Halten: eigene Aktion, sonst wie normales Auswählen.
+    private func hold(_ i: Int) {
+        guard items.indices.contains(i), items[i].enabled, let host = host else { return }
+        if let action = items[i].holdAction {
+            action(host)
+        } else {
+            activate(i)
+        }
+    }
+
+    // MARK: Buchstaben-Schnellsprung
+
+    /// Anfangsbuchstabe (ohne Akzente); Ziffern/Zeichen = "#", gepinnte Einträge = "".
+    private func letter(at i: Int) -> String {
+        guard items.indices.contains(i), !items[i].pinned else { return "" }
+        let folded = items[i].title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        guard let first = folded.first else { return "#" }
+        let s = String(first).uppercased()
+        return s.rangeOfCharacter(from: .letters) != nil ? s : "#"
+    }
+
+    /// Erster Eintrag des nächsten (dir > 0) bzw. aktuellen/vorherigen (dir < 0) Buchstabens.
+    private func letterTarget(_ dir: Int) -> Int {
+        let current = letter(at: selectedIndex)
+        var i = selectedIndex
+        if dir > 0 {
+            while i < items.count - 1 && letter(at: i) == current { i += 1 }
+            return i
+        }
+        var start = i
+        while start > 0 && letter(at: start - 1) == current { start -= 1 }
+        if start < i { return start }
+        guard start > 0 else { return 0 }
+        i = start - 1
+        let previous = letter(at: i)
+        while i > 0 && letter(at: i - 1) == previous { i -= 1 }
+        return i
+    }
+
+    private func showLetter(_ s: String) {
+        guard !s.isEmpty else { return }
+        letterBadge.text = s
+        letterBadge.alpha = 1
+        badgeWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            UIView.animate(withDuration: 0.25) { self?.letterBadge.alpha = 0 }
+        }
+        badgeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
     }
 
     private func setSelected(_ i: Int) {

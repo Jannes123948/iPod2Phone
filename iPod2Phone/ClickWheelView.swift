@@ -206,18 +206,25 @@ final class ClickWheelView: UIView {
             touchInCenter = true
             activeButton = .center
             setCenterPressed(true)
+            scheduleHold(after: 0.6)
             return
         }
         touchInCenter = false
         lastAngle = angle(p)
         let b = button(at: p)
         activeButton = b
-        if b == .next || b == .previous {
-            holdTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in
-                guard let self = self, let b = self.activeButton else { return }
-                self.holding = true
-                self.onHoldBegan?(b)
-            }
+        switch b {
+        case .next, .previous: scheduleHold(after: 0.6)
+        case .menu: scheduleHold(after: 1.0)   // MENU halten = Tastensperre
+        default: break
+        }
+    }
+
+    private func scheduleHold(after delay: TimeInterval) {
+        holdTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            guard let self = self, let b = self.activeButton else { return }
+            self.holding = true
+            self.onHoldBegan?(b)
         }
     }
 
@@ -245,13 +252,13 @@ final class ClickWheelView: UIView {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         holdTimer?.invalidate()
         holdTimer = nil
-        if touchInCenter {
-            setCenterPressed(false)
+        setCenterPressed(false)
+        if holding {
+            if let b = activeButton { onHoldEnded?(b) }
+        } else if touchInCenter {
             if let t = touches.first, distance(t.location(in: self)) <= centerRadius * 1.3 {
                 onPress?(.center)
             }
-        } else if holding {
-            if let b = activeButton { onHoldEnded?(b) }
         } else if travelled < 0.2, let b = activeButton {
             onPress?(b)
         }

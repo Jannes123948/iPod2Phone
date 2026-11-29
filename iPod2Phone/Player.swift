@@ -38,6 +38,19 @@ final class Player {
         mp.play()
     }
 
+    /// Hängt Titel direkt hinter den aktuellen Titel ("Als Nächstes spielen").
+    /// Läuft nichts, werden sie sofort abgespielt.
+    func playNext(_ items: [MPMediaItem]) {
+        guard !items.isEmpty else { return }
+        guard nowPlayingItem != nil else {
+            play(items, startAt: 0)
+            return
+        }
+        let descriptor = MPMusicPlayerMediaItemQueueDescriptor(itemCollection: MPMediaItemCollection(items: items))
+        mp.prepend(descriptor)
+        if queueCount > 0 { queueCount += items.count }
+    }
+
     func shuffleAll() {
         play(Library.songs(), startAt: nil, shuffle: true)
     }
@@ -77,9 +90,9 @@ final class Player {
 
     var shuffleText: String {
         switch mp.shuffleMode {
-        case .songs: return "Titel"
-        case .albums: return "Alben"
-        default: return "Aus"
+        case .songs: return L("Titel")
+        case .albums: return L("Alben")
+        default: return L("Aus")
         }
     }
 
@@ -99,9 +112,9 @@ final class Player {
 
     var repeatText: String {
         switch mp.repeatMode {
-        case .one: return "Eins"
-        case .all: return "Alle"
-        default: return "Aus"
+        case .one: return L("Eins")
+        case .all: return L("Alle")
+        default: return L("Aus")
         }
     }
 

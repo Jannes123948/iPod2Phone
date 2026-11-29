@@ -6,9 +6,9 @@ enum ScreenStyle: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .auto: return "Automatisch"
-        case .light: return "Hell"
-        case .dark: return "Dunkel"
+        case .auto: return L("Automatisch")
+        case .light: return L("Hell")
+        case .dark: return L("Dunkel")
         }
     }
 }
@@ -16,7 +16,7 @@ enum ScreenStyle: String, CaseIterable {
 enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
-                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight"]
+                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -29,7 +29,8 @@ enum Settings {
             "screenStyle": ScreenStyle.auto.rawValue,
             "hideCloud": false,
             "albumsCoverFlow": true,
-            "motionLight": true
+            "motionLight": true,
+            "language": Language.auto.rawValue
         ])
     }
 
@@ -67,6 +68,11 @@ enum Settings {
     static var motionLight: Bool {
         get { return bool("motionLight") }
         set { defaults.set(newValue, forKey: "motionLight") }
+    }
+
+    static var language: Language {
+        get { return value("language", Language.auto) }
+        set { defaults.set(newValue.rawValue, forKey: "language") }
     }
 
     static var deviceColor: DeviceColor {

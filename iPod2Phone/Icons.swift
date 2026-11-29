@@ -246,6 +246,104 @@ enum Icons {
         return p
     }
 
+    /// Gefülltes Schloss (Statusleiste bei Tastensperre).
+    static func lock(in r: CGRect) -> UIBezierPath {
+        let body = CGRect(x: r.minX, y: r.minY + r.height * 0.45, width: r.width, height: r.height * 0.55)
+        let p = UIBezierPath(roundedRect: body, cornerRadius: r.width * 0.12)
+        let sw = r.width * 0.16
+        let arcR = r.width * 0.3
+        let arcCenter = CGPoint(x: r.midX, y: r.minY + arcR + sw / 2)
+        let shackle = UIBezierPath(arcCenter: arcCenter, radius: arcR, startAngle: .pi, endAngle: 0, clockwise: true)
+        shackle.addLine(to: CGPoint(x: r.midX + arcR, y: body.minY))
+        shackle.move(to: CGPoint(x: r.midX - arcR, y: arcCenter.y))
+        shackle.addLine(to: CGPoint(x: r.midX - arcR, y: body.minY))
+        let stroked = shackle.cgPath.copy(strokingWithWidth: sw, lineCap: .butt, lineJoin: .round, miterLimit: 1)
+        p.append(UIBezierPath(cgPath: stroked))
+        return p
+    }
+
+    static func clock(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath(ovalIn: r)
+        p.move(to: CGPoint(x: r.midX, y: r.minY + r.height * 0.22))
+        p.addLine(to: CGPoint(x: r.midX, y: r.midY))
+        p.addLine(to: CGPoint(x: r.minX + r.width * 0.72, y: r.minY + r.height * 0.64))
+        return p
+    }
+
+    static func stopwatch(in r: CGRect) -> UIBezierPath {
+        let face = CGRect(x: r.minX + r.width * 0.06, y: r.minY + r.height * 0.16,
+                          width: r.width * 0.88, height: r.height * 0.84)
+        let p = UIBezierPath(ovalIn: face)
+        p.move(to: CGPoint(x: r.midX - r.width * 0.12, y: r.minY))
+        p.addLine(to: CGPoint(x: r.midX + r.width * 0.12, y: r.minY))
+        p.move(to: CGPoint(x: r.midX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.midX, y: face.minY))
+        p.move(to: CGPoint(x: face.midX, y: face.midY))
+        p.addLine(to: CGPoint(x: face.midX + face.width * 0.2, y: face.midY - face.height * 0.22))
+        return p
+    }
+
+    static func game(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath()
+        let bw = r.width * 0.28, bh = r.height * 0.16
+        for i in 0..<3 {
+            p.append(UIBezierPath(rect: CGRect(x: r.minX + CGFloat(i) * (bw + r.width * 0.08), y: r.minY, width: bw, height: bh)))
+        }
+        let br = r.width * 0.09
+        p.append(UIBezierPath(ovalIn: CGRect(x: r.midX + r.width * 0.05, y: r.midY - br, width: 2 * br, height: 2 * br)))
+        p.move(to: CGPoint(x: r.minX + r.width * 0.25, y: r.maxY - r.height * 0.06))
+        p.addLine(to: CGPoint(x: r.maxX - r.width * 0.25, y: r.maxY - r.height * 0.06))
+        return p
+    }
+
+    static func star(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath()
+        let c = CGPoint(x: r.midX, y: r.midY + r.height * 0.04)
+        let outer = r.width * 0.5, inner = r.width * 0.21
+        for i in 0..<10 {
+            let rad = i % 2 == 0 ? outer : inner
+            let a = -CGFloat.pi / 2 + CGFloat(i) * .pi / 5
+            let pt = CGPoint(x: c.x + cos(a) * rad, y: c.y + sin(a) * rad)
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        p.close()
+        return p
+    }
+
+    static func globe(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath(ovalIn: r)
+        p.append(UIBezierPath(ovalIn: r.insetBy(dx: r.width * 0.28, dy: 0)))
+        p.move(to: CGPoint(x: r.minX, y: r.midY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.midY))
+        return p
+    }
+
+    static func book(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath()
+        p.move(to: CGPoint(x: r.midX, y: r.minY + r.height * 0.15))
+        p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+        for side: CGFloat in [-1, 1] {
+            let outerX = r.midX + side * r.width * 0.5
+            p.move(to: CGPoint(x: r.midX, y: r.minY + r.height * 0.15))
+            p.addLine(to: CGPoint(x: outerX, y: r.minY))
+            p.addLine(to: CGPoint(x: outerX, y: r.maxY - r.height * 0.15))
+            p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+        }
+        return p
+    }
+
+    static func podcast(in r: CGRect) -> UIBezierPath {
+        let c = CGPoint(x: r.midX, y: r.minY + r.height * 0.42)
+        let dot = r.width * 0.1
+        let p = UIBezierPath(ovalIn: CGRect(x: c.x - dot, y: c.y - dot, width: 2 * dot, height: 2 * dot))
+        for rad in [r.width * 0.28, r.width * 0.46] {
+            p.append(UIBezierPath(arcCenter: c, radius: rad, startAngle: .pi * 0.8, endAngle: .pi * 0.2, clockwise: true))
+        }
+        p.move(to: CGPoint(x: c.x, y: c.y + dot))
+        p.addLine(to: CGPoint(x: c.x, y: r.maxY))
+        return p
+    }
+
     static func sun(in r: CGRect) -> UIBezierPath {
         let c = CGPoint(x: r.midX, y: r.midY)
         let core = r.width * 0.2

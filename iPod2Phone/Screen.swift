@@ -39,6 +39,8 @@ class ScreenView: UIView {
 
     func wheelRotated(_ delta: Int) {}
     func centerPressed() {}
+    /// Mitte gedrückt gehalten (z. B. "Als Nächstes spielen").
+    func centerHeld() {}
     func willAppear() {}
     func didDisappear() {}
 

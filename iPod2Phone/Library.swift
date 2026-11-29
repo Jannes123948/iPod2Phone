@@ -76,6 +76,36 @@ enum Library {
         return MPMediaPropertyPredicate(value: NSNumber(value: id), forProperty: MPMediaItemPropertyGenrePersistentID)
     }
 
+    // MARK: Intelligente Listen
+
+    static func recentlyAdded(limit: Int = 100) -> [MPMediaItem] {
+        return Array(songs().sorted { $0.dateAdded > $1.dateAdded }.prefix(limit))
+    }
+
+    static func mostPlayed(limit: Int = 25) -> [MPMediaItem] {
+        return Array(songs().filter { $0.playCount > 0 }.sorted { $0.playCount > $1.playCount }.prefix(limit))
+    }
+
+    static func recentlyPlayed(limit: Int = 50) -> [MPMediaItem] {
+        let played = songs().filter { $0.lastPlayedDate != nil }
+        let sorted = played.sorted { ($0.lastPlayedDate ?? .distantPast) > ($1.lastPlayedDate ?? .distantPast) }
+        return Array(sorted.prefix(limit))
+    }
+
+    // MARK: Podcasts / Hörbücher (nur was in der Mediathek liegt)
+
+    static func podcasts() -> [MPMediaItemCollection] {
+        guard isAuthorized else { return [] }
+        return prepared(MPMediaQuery.podcasts()).collections ?? []
+    }
+
+    static func audiobooks() -> [MPMediaItemCollection] {
+        guard isAuthorized else { return [] }
+        let q = MPMediaQuery.audiobooks()
+        q.groupingType = .album
+        return prepared(q).collections ?? []
+    }
+
     /// Cover für die Diashow im Hauptmenü.
     static func artworkPool(limit: Int = 120) -> [MPMediaItemArtwork] {
         let all = albums().compactMap { $0.representativeItem?.artwork }
@@ -83,6 +113,7 @@ enum Library {
     }
 
     static func titleCount(_ n: Int) -> String {
+        if Language.effective == .en { return n == 1 ? "1 song" : "\(n) songs" }
         return "\(n) Titel"
     }
 }
