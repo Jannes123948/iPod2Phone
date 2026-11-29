@@ -1,0 +1,113 @@
+# CLAUDE.md – iPod2Phone
+
+iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über die Mediathek auf Apple Music / die Musik-App zu.
+Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
+
+- Repo (privat): https://github.com/Jannes123948/iPod2Phone
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
+  `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
+- **Python ist nicht installiert** → `gen_pbxproj.py` läuft lokal nicht. IDs sind deterministisch (`A1F…000NN`/`A1B…000NN`,
+  NN = Position in `srcs`), neue Dateien deshalb exakt im Generator-Format in `project.pbxproj` eintragen **und** in `srcs`.
+- `tools/` und `CLAUDE.md` sind (noch) nicht im Repo.
+- Commit-Nachrichten mit Anführungszeichen: über Datei (`git commit -F`), PowerShell 5.1 zerlegt sonst die Argumente.
+- Entwickelt wird auf **Windows** (kein Xcode lokal!). Gebaut wird ausschließlich über GitHub Actions (macOS-Runner).
+- Installation beim Nutzer: Sideloadly / AltStore (signiert dort mit der eigenen Apple-ID).
+
+## Harte Einschränkungen (iOS 12)
+
+- **Kein SwiftUI, keine SF Symbols, kein Combine, keine Scene-Delegates.** Nur UIKit, `@UIApplicationMain` + `AppDelegate.window`.
+- Icons werden mit `UIBezierPath` in `Icons.swift` gezeichnet (`UIGraphicsImageRenderer`, Template-Images).
+- Deployment Target 12.0, nur iPhone (`TARGETED_DEVICE_FAMILY = 1`), nur Hochformat, arm64.
+- Swift-Fallstrick: mehrdeutige Trailing Closures vermeiden → Closures bei `.toggle({ … })` / `.check({ … })` in Klammern,
+  `MenuItem` über Builder-Methoden konfigurieren, in `map` explizite Closure-Typen.
+
+## Build & Release
+
+- **Kein Xcode lokal** → jede Änderung muss über CI geprüft werden. Compile-Fehler stehen im Log (Step gibt `error:`-Zeilen aus `build.log` aus).
+- Workflow: `.github/workflows/build.yml`
+  - Trigger: Push auf `main` und Tags `v*`.
+  - Runner `macos-15`, wählt das **neueste** `/Applications/Xcode_16.*.app` (`sort -t. -k2 -n | tail -n1`) – Xcode 16.0 schlug fehl („iOS 18.0 Platform Not Installed“).
+  - `xcodebuild … CODE_SIGNING_ALLOWED=NO`, danach Test, ob `build/Release-iphoneos/iPod2Phone.app/iPod2Phone` existiert (kein `|| true` verschlucken!).
+  - Packt `Payload/` → `iPod2Phone.ipa`, lädt Artefakt hoch, bei Tag: `gh release create`.
+- **Release-Ablauf:** Version in `tools/gen_pbxproj.py` erhöhen (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) → Projekt neu generieren → committen → push `main` → CI grün abwarten (`gh run watch`) → `git tag vX.Y.Z && git push origin vX.Y.Z` → Release prüfen (`gh release view`).
+- Versionierung: 0.0.1, 0.0.2, … (Nutzer gibt die Nummer vor).
+- Git-Identität im Repo: `user.name = Jannes123948`, E-Mail = GitHub-**noreply**-Adresse (niemals die private Mail verwenden).
+
+## Xcode-Projekt (handgeneriert!)
+
+`iPod2Phone.xcodeproj/project.pbxproj` wird **nicht** von Hand editiert, sondern erzeugt:
+
+```
+python tools/gen_pbxproj.py .
+```
+
+- Neue Swift-Datei → Namen in die `srcs`-Liste in `tools/gen_pbxproj.py` eintragen, dann neu generieren (Script prüft, dass alle Dateien existieren).
+- objectVersion 54, Bundle-ID `com.ipod2phone.app`, Info.plist nutzt `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)`.
+- `tools/render.py` (Pillow, Windows-Fonts) erzeugt App-Icons (`Assets.xcassets/AppIcon.appiconset`) und `docs/mockup.png`.
+  Achtung: das Mockup zeigt noch das helle 0.0.1-Design.
+
+## Architektur (`iPod2Phone/`)
+
+| Datei | Inhalt |
+|---|---|
+| `AppDelegate.swift` | Fenster, Root = `IPodViewController`, `Settings.registerDefaults()` |
+| `IPodViewController.swift` | Gehäuse (Gradient), Bezel, Bildschirm, Statusleiste, Click Wheel; Navigations-Stack (`push`, `pop`, `replaceTop` mit Crossfade, `showNowPlaying`); `applyTheme()` färbt alles sofort neu; Wheel-Callbacks (Menu = zurück, Halten = Spulen); Wischen nach rechts = zurück |
+| `Screen.swift` | Basisklasse `ScreenView` (host, title, Toolbar, `contentRect`, Hooks `wheelRotated`, `centerPressed`, `willAppear`, `didDisappear`, `applyPalette`); `ActionButton`; `ToolbarView` (Zurück-Pfeil + Buttons) |
+| `MenuScreen.swift` | Listen: `MenuItem` (Builder: `withSubtitle`, `withDetail`, `withAccessory`, `withArtwork`, `withIcon`, `asCloud`, `asSong`, `asPinned`, `asDisabled`, `onSelect`), `Accessory` (none/chevron/toggle/check), A–Z-Sortierung (gepinnte Einträge bleiben oben), Wheel-Beschleunigung, `MenuCell` |
+| `CoverFlowScreen.swift` | Cover Flow für Alben (CATransform3D, `m34`, Spiegelung), ±6 Cover sichtbar |
+| `NowPlayingScreen.swift` | Wiedergabe: gekipptes Cover + Spiegelung, Seiten Fortschritt/Spulen/Lautstärke/Liedtext (Mitteltaste wechselt), Drehen auf Fortschrittsseite = Lautstärke für 2 s; Toolbar: Liedtext, Zufall, Wiederholen |
+| `Menus.swift` | Alle Menüs: Hauptmenü (mit Cover-Slideshow), Wiedergabelisten, Interpreten (+ Compilations), Alben (Cover Flow ↔ Liste), Titel (gepinnt „Zufällig wiedergeben“), Genres, Einstellungen (Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung, Zurücksetzen, Cache leeren, Version), generische `choice<T>`-Auswahlliste |
+| `Library.swift` | `MPMediaQuery`-Wrapper (`prepared()` filtert Cloud-Titel bei `hideCloud`), `ArtworkCache` (NSCache) |
+| `Player.swift` | `MPMusicPlayerController.systemMusicPlayer` (läuft im Hintergrund, Kontrollzentrum); Zufall/Wiederholen; `positionText` „x / N“; `VolumeController` über versteckten `MPVolumeView`-Slider |
+| `ClickWheelView.swift` | Eigene Touch-Logik: Winkelschritte π/10, Tastenbereiche, Halten zum Spulen |
+| `ArtworkSlideshowView.swift` | Ken-Burns-Slideshow im Hauptmenü |
+| `StatusBarView.swift` | Titel, Uhrzeit, Lautsprecher, Play/Pause, Akku (`BatteryView`) |
+| `Settings.swift` | UserDefaults-Keys + Defaults, `ScreenStyle`, `Feedback` (Haptik/Klick) |
+| `Theme.swift` | `DeviceColor` (9), `WheelColor` (Auto/Weiß/Schwarz/Grau), `AccentColor` (7), `CaseFinish` (Klassisch/Matt/Glänzend), `Theme.current`, `ScreenPalette` (hell/dunkel), `Palette.accent` |
+| `Icons.swift` | Alle Vektor-Icons + Hilfsfunktionen |
+| `Localization.swift` | `Language` (Auto/Deutsch/English), `L("deutscher Text")` → Englisch aus Tabelle (deutscher Text = Schlüssel; neue Texte dort eintragen) |
+| `Extras.swift` | `ClockScreen`, `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
+
+Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.onHold` (+ langes Antippen) → `Menus.queueNext` /
+`Player.playNext` (`prepend`); MENU halten (1 s) = Tastensperre (`IPodViewController.toggleLock`, Schloss in Statusleiste);
+`showToast(_:)`; `rebuild(path:)` baut die Navigation neu (Sprachwechsel, Zurücksetzen); Buchstaben-Schnellsprung in sortierbaren
+`MenuScreen`s (>40 Einträge, schnelles Drehen); `MotionLight` (CoreMotion) in `Theme.swift` für den Lichteffekt.
+
+Einstellungen → **Darstellung**: Gerätefarbe, Radfarbe, Systemfarbe, Gehäuse, Bildschirm (Auto/Hell/Dunkel), Alben anzeigen als. Änderungen rufen `host.applyTheme()` auf und sind sofort sichtbar.
+
+## Haptik / Vibration (`Feedback` in `Settings.swift`)
+
+Modell per `uname` (`iPhoneX,Y`):
+- iPhone 7+ (`major >= 9`): `UISelectionFeedbackGenerator` (Drehen), `UIImpactFeedbackGenerator(.medium)` (Drücken)
+- iPhone 6s/6s Plus (`iPhone8,1/8,2`): `AudioServicesPlaySystemSound` 1519 (Drehen) / 1520 (Drücken)
+- Ältere: nur `kSystemSoundID_Vibrate` beim Drücken
+- Klickgeräusch: System-Sound 1104
+- Hinweis an Nutzer: am iPhone „System-Haptik“ (Töne & Haptik) muss an sein.
+
+## Apple Music
+
+- Nur **Mediathek** über `MPMediaQuery` (inkl. zur Mediathek hinzugefügter Apple-Music-Titel). `NSAppleMusicUsageDescription` in Info.plist.
+- Katalog-Titel außerhalb der Mediathek bräuchten MusicKit + Developer Token → bewusst nicht umgesetzt (im README dokumentiert).
+
+## Bekannte Nutzerprobleme
+
+- Sideloadly `LOCKDOWN_E_INVALID_HOST_ID` = Kopplungsproblem, nicht die IPA: iPhone „Standort & Datenschutz zurücksetzen“, `C:\ProgramData\Apple\Lockdown\*` löschen, iTunes von apple.com (nicht Microsoft Store), neu vertrauen, Sideloadly neu starten.
+
+## Offene Punkte / Ideen
+
+- `docs/mockup.png` auf dunkles 0.0.2-Design aktualisieren.
+- Vibration und Sideloadly-Fix auf dem Gerät des Nutzers noch unbestätigt.
+- Auf dem Gerät zu prüfen (0.0.3): „Als Nächstes spielen“ (`prepend` mit systemMusicPlayer), Stärke des Lichteffekts,
+  Podcasts/Hörbücher (nur sichtbar, wenn sie in der Mediathek liegen).
+- Kleinere bekannte Punkte: Menu-Doppeldruck während Animation wird verschluckt; Rad klickt am Listenende weiter;
+  Wiedergabelisten nur mit Cloud-Titeln bleiben bei „Cloud-Titel ausblenden“ sichtbar.
+
+## Verlauf
+
+- **0.0.1** – Grundgerüst nach Foto `IMG_0002.PNG`: helles iPod-classic-Design, Click Wheel, Menüs, Wiedergabe, Release über CI.
+- **0.0.2** – Menü-Look nach `IMG_0100–0106.PNG`: dunkler Bildschirm, Toolbar mit Zurück + A–Z, Cover/Untertitel/Anzahl/Cloud-Symbol in Listen, Cover Flow, neue Wiedergabe-Ansicht (Seitenpunkte, Liedtext, Zufall, Wiederholen), Einstellungen mit Icons, Darstellungs-Optionen, Vibrations-Fallback für ältere iPhones.
+- **0.0.2.5** – Fehlerbehebungen: Sortieren springt nicht mehr ans Ende, Zufall bleibt nach „Zufällig wiedergeben“ nicht an,
+  Z–A-Reihenfolge in der Warteschlange, Lautstärkebalken folgt Tasten, Restzeit > 1 h.
+- **0.0.3** – Lichteffekt beim Bewegen, Buchstaben-Schnellsprung, intelligente Listen, Podcasts/Hörbücher, Als Nächstes spielen,
+  Sprache Deutsch/Englisch, Extras (Uhr, Stoppuhr, Blöcke), Tastensperre, Sterne-Bewertung.
