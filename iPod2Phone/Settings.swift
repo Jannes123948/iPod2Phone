@@ -33,7 +33,7 @@ enum BatteryStyle: String, CaseIterable {
 enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
-                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing"]
+                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -49,7 +49,8 @@ enum Settings {
             "motionLight": true,
             "language": Language.auto.rawValue,
             "batteryStyle": BatteryStyle.icon.rawValue,
-            "edgeSmoothing": true
+            "edgeSmoothing": true,
+            "playlistsLibrary": true
         ])
     }
 
@@ -87,6 +88,12 @@ enum Settings {
     static var motionLight: Bool {
         get { return bool("motionLight") }
         set { defaults.set(newValue, forKey: "motionLight") }
+    }
+
+    /// Wiedergabelisten: `true` = Apple-Music-Listen der Mediathek, `false` = eigene Listen (On-The-Go …).
+    static var playlistsLibrary: Bool {
+        get { return bool("playlistsLibrary") }
+        set { defaults.set(newValue, forKey: "playlistsLibrary") }
     }
 
     /// Kantenglättung für gekippte Cover (Wiedergabe, Cover Flow).

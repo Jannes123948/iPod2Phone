@@ -116,6 +116,7 @@ private let englishStrings: [String: String] = [
     "Zu Wiedergabeliste hinzufügen": "Add to Playlist",
     "Aus Wiedergabeliste entfernen": "Remove from Playlist",
     "Neue Wiedergabeliste…": "New Playlist…",
+    "Eigene Listen": "My Playlists",
     "Neue Wiedergabeliste": "New Playlist",
     "Name": "Name",
     "Erstellen": "Create",

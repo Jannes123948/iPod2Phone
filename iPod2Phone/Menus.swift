@@ -54,9 +54,31 @@ enum Menus {
 
     // MARK: Mediathek
 
-    /// Wiedergabelisten: Neue Liste, On-The-Go + eigene Listen, intelligente Listen, dann die Listen der Mediathek.
+    /// Wiedergabelisten mit Umschalter oben in der Leiste (Noten-Symbol):
+    /// **Apple Music** = Listen der Mediathek, **Eigene Listen** = Neue Liste, On-The-Go, eigene + intelligente Listen.
     static func playlists() -> MenuScreen {
-        let screen = MenuScreen(title: L("Wiedergabelisten"), thumbnails: true, sortable: true) {
+        let showLibrary = Settings.playlistsLibrary
+        let toggle = ActionButton(image: Icons.noteImage)
+        toggle.isActive = showLibrary
+        toggle.handler = { [weak toggle] in
+            Settings.playlistsLibrary.toggle()
+            guard let screen = toggle?.superview?.superview as? ScreenView, let host = screen.host else { return }
+            host.replaceTop(with: playlists())
+            host.showToast(Settings.playlistsLibrary ? "Apple Music" : L("Eigene Listen"))
+        }
+        let title = showLibrary ? "Apple Music" : L("Eigene Listen")
+        let screen = MenuScreen(title: title, thumbnails: true, sortable: showLibrary, extraButtons: [toggle]) {
+            if showLibrary {
+                return Library.playlists().map { (list: MPMediaPlaylist) -> MenuItem in
+                    let name = list.name ?? L("Wiedergabeliste")
+                    let count = Library.visibleItems(list).count
+                    return MenuItem(name)
+                        .withArtwork(list.representativeItem)
+                        .withDetail { Library.titleCount(count) }
+                        .onSelect { $0.push(songs(title: name) { Library.visibleItems(list) }) }
+                        .onHold { $0.push(actions(title: name) { Library.visibleItems(list) }) }
+                }
+            }
             var items: [MenuItem] = [
                 MenuItem(L("Neue Wiedergabeliste…"))
                     .withIcon(Icons.settingsIcon(Icons.plus))
@@ -76,22 +98,12 @@ enum Menus {
                 smartList(L("Meistgespielt"), icon: Icons.star) { Library.mostPlayed() },
                 smartList(L("Zuletzt gespielt"), icon: Icons.clock) { Library.recentlyPlayed() }
             ]
-            items += Library.playlists().map { (list: MPMediaPlaylist) -> MenuItem in
-                let name = list.name ?? L("Wiedergabeliste")
-                let count = Library.visibleItems(list).count
-                return MenuItem(name)
-                    .withArtwork(list.representativeItem)
-                    .withDetail { Library.titleCount(count) }
-                    .onSelect { $0.push(songs(title: name) { Library.visibleItems(list) }) }
-                    .onHold { $0.push(actions(title: name) { Library.visibleItems(list) }) }
-            }
             return items
         }
         // Nach Anlegen/Löschen/Hinzufügen aktuelle Zahlen zeigen.
         screen.reloadsOnAppear = true
         return screen
     }
-
     /// Intelligente Liste (bleibt oben, Reihenfolge fest vorgegeben).
     private static func smartList(_ name: String, icon: @escaping (CGRect) -> UIBezierPath,
                                   _ load: @escaping () -> [MPMediaItem]) -> MenuItem {
