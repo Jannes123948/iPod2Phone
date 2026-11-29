@@ -4,6 +4,11 @@ import MediaPlayer
 /// Das komplette Gerät: Gehäuse, Bildschirm mit Navigations-Stack und Click Wheel.
 final class IPodViewController: UIViewController {
     private let body = CAGradientLayer()
+    /// Lichteffekt: Glanzstreifen + Schattenseite auf dem Gehäuse, Spiegelung auf dem Bildschirmglas.
+    private let shine = CAGradientLayer()
+    private let shade = CAGradientLayer()
+    private let glare = CAGradientLayer()
+    private let motion = MotionLight()
     private let bezel = UIView()
     private let screen = UIView()
     private let statusBar = StatusBarView()
@@ -26,6 +31,8 @@ final class IPodViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UIColor(white: 0.6, alpha: 1)
         view.layer.addSublayer(body)
+        view.layer.addSublayer(shade)
+        view.layer.addSublayer(shine)
         view.addSubview(volume.volumeView)
 
         bezel.layer.cornerRadius = 10
@@ -36,6 +43,9 @@ final class IPodViewController: UIViewController {
         screen.addSubview(content)
         screen.addSubview(statusBar)
         bezel.addSubview(screen)
+        glare.cornerRadius = 3
+        glare.masksToBounds = true
+        bezel.layer.addSublayer(glare)
         view.addSubview(bezel)
         view.addSubview(wheel)
 
@@ -44,6 +54,7 @@ final class IPodViewController: UIViewController {
         screen.addGestureRecognizer(swipeBack)
 
         setupWheel()
+        motion.onChange = { [weak self] _, _ in self?.updateLight() }
         applyTheme()
 
         let nc = NotificationCenter.default
@@ -54,6 +65,8 @@ final class IPodViewController: UIViewController {
                        name: .MPMusicPlayerControllerPlaybackStateDidChange, object: mp)
         nc.addObserver(self, selector: #selector(appBecameActive),
                        name: UIApplication.didBecomeActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(appWillResignActive),
+                       name: UIApplication.willResignActiveNotification, object: nil)
 
         push(Menus.main(slideshow: slideshow), animated: false)
 
@@ -105,6 +118,59 @@ final class IPodViewController: UIViewController {
         screen.backgroundColor = ScreenPalette.current.background
         statusBar.applyPalette()
         stack.forEach { $0.applyPalette() }
+        updateMotion()
+        updateLight()
+    }
+
+    // MARK: Lichteffekt
+
+    /// Sensor nur laufen lassen, wenn der Effekt an ist (spart Akku).
+    private func updateMotion() {
+        if Settings.motionLight && !UIAccessibility.isReduceMotionEnabled {
+            motion.start()
+        } else {
+            motion.stop()
+            motion.reset()
+        }
+    }
+
+    /// Glanz und Schatten passend zur Neigung verschieben.
+    private func updateLight() {
+        let enabled = Settings.motionLight
+        let k = enabled ? Settings.caseFinish.shine : 0
+        let dark = Settings.deviceColor.isDark
+        let ox = -motion.x * 0.35, oy = -motion.y * 0.35
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        [shine, shade, glare].forEach { $0.isHidden = !enabled }
+
+        // Diagonaler Glanzstreifen, in Ruhelage im oberen Drittel.
+        let shineAlpha = min(0.45, (dark ? 0.10 : 0.24) * k)
+        shine.colors = [UIColor(white: 1, alpha: 0).cgColor, UIColor(white: 1, alpha: shineAlpha).cgColor,
+                        UIColor(white: 1, alpha: 0).cgColor]
+        shine.locations = [0.38, 0.5, 0.62]
+        shine.startPoint = CGPoint(x: 0.2 + ox, y: -0.2 + oy)
+        shine.endPoint = CGPoint(x: 0.8 + ox, y: 0.8 + oy)
+
+        // Dunklere Seite gegenüber dem Licht.
+        let shadeAlpha = min(0.4, (dark ? 0.22 : 0.16) * k)
+        shade.colors = [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 0).cgColor,
+                        UIColor(white: 0, alpha: shadeAlpha).cgColor]
+        shade.locations = [0, 0.45, 1]
+        shade.startPoint = CGPoint(x: 0.3 + ox * 1.4, y: 0 + oy * 1.4)
+        shade.endPoint = CGPoint(x: 0.7 - ox * 1.4, y: 1 - oy * 1.4)
+
+        // Spiegelung auf dem Bildschirmglas (wandert stärker als der Gehäuseglanz).
+        let glareAlpha = min(0.14, 0.07 * max(1, k))
+        glare.colors = [UIColor(white: 1, alpha: 0).cgColor, UIColor(white: 1, alpha: glareAlpha).cgColor,
+                        UIColor(white: 1, alpha: 0).cgColor]
+        glare.locations = [0.3, 0.42, 0.56]
+        glare.startPoint = CGPoint(x: 0 + ox * 1.6, y: 0 + oy * 1.6)
+        glare.endPoint = CGPoint(x: 1 + ox * 1.6, y: 1 + oy * 1.6)
+        CATransaction.commit()
+
+        wheel.setLight(x: motion.x, y: motion.y, strength: k)
     }
 
     /// Obersten Bildschirm ersetzen (z. B. Alben: Cover Flow ↔ Liste).
@@ -138,6 +204,8 @@ final class IPodViewController: UIViewController {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         body.frame = view.bounds
+        shine.frame = view.bounds
+        shade.frame = view.bounds
         CATransaction.commit()
 
         let sideMargin = round(W * 0.043)
@@ -150,6 +218,10 @@ final class IPodViewController: UIViewController {
 
         let border: CGFloat = 5
         screen.frame = bezel.bounds.insetBy(dx: border, dy: border)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glare.frame = screen.frame
+        CATransaction.commit()
         let barH = max(20, round(screen.bounds.height * 0.064))
         statusBar.frame = CGRect(x: 0, y: 0, width: screen.bounds.width, height: barH)
         content.frame = CGRect(x: 0, y: barH, width: screen.bounds.width, height: screen.bounds.height - barH)
@@ -251,7 +323,12 @@ final class IPodViewController: UIViewController {
         statusBar.updatePlaybackState()
     }
 
+    @objc private func appWillResignActive() {
+        motion.stop()
+    }
+
     @objc private func appBecameActive() {
+        updateMotion()
         statusBar.updatePlaybackState()
         if let np = stack.last as? NowPlayingScreen {
             np.refreshItem()

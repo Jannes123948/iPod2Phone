@@ -1,4 +1,5 @@
 import UIKit
+import CoreMotion
 
 extension UIColor {
     convenience init(r: CGFloat, g: CGFloat, b: CGFloat) {
@@ -121,6 +122,49 @@ enum CaseFinish: String, CaseIterable {
         case .matte: return 0.03
         case .glossy: return 0.20
         }
+    }
+
+    /// Stärke des Lichteffekts (Glanz/Schatten beim Bewegen).
+    var shine: CGFloat {
+        switch self {
+        case .classic: return 1.0
+        case .matte: return 0.5
+        case .glossy: return 1.7
+        }
+    }
+}
+
+// MARK: - Lichteffekt (Bewegungssensor)
+
+/// Liest die Neigung des iPhones und meldet einen geglätteten Lichtversatz (-1 … 1).
+/// x > 0: rechts nach unten gekippt, y > 0: flacher gehalten als normal.
+final class MotionLight {
+    var onChange: ((CGFloat, CGFloat) -> Void)?
+    private let manager = CMMotionManager()
+    private(set) var x: CGFloat = 0
+    private(set) var y: CGFloat = 0
+
+    func start() {
+        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        manager.deviceMotionUpdateInterval = 1.0 / 30
+        manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
+            guard let self = self, let g = motion?.gravity else { return }
+            // Normale Haltung: leicht nach hinten geneigt (gravity.y ≈ -0,7).
+            let tx = max(-1, min(1, CGFloat(g.x) * 1.6))
+            let ty = max(-1, min(1, CGFloat(g.y + 0.7) * 1.6))
+            self.x += (tx - self.x) * 0.18
+            self.y += (ty - self.y) * 0.18
+            self.onChange?(self.x, self.y)
+        }
+    }
+
+    func stop() {
+        manager.stopDeviceMotionUpdates()
+    }
+
+    func reset() {
+        x = 0
+        y = 0
     }
 }
 

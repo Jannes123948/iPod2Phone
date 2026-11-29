@@ -247,6 +247,13 @@ enum Menus {
                     .withDetail { Settings.caseFinish.name }
                     .onSelect { $0.push(choice(title: "Gehäuse", options: CaseFinish.allCases, name: { $0.name },
                                                get: { Settings.caseFinish }, set: { Settings.caseFinish = $0 })) },
+                MenuItem("Lichteffekt")
+                    .withIcon(Icons.settingsIcon(Icons.sun))
+                    .withAccessory(.toggle({ Settings.motionLight }))
+                    .onSelect { host in
+                        Settings.motionLight.toggle()
+                        host.applyTheme()
+                    },
                 MenuItem("Bildschirm")
                     .withIcon(Icons.settingsIcon(Icons.screen))
                     .withDetail { Settings.screenStyle.name }

@@ -13,6 +13,13 @@ final class ClickWheelView: UIView {
     var theme: Theme = .silver { didSet { applyTheme() } }
 
     private let ring = CAShapeLayer()
+    /// Lichtreflex und Schatten auf dem Rad (wandern mit der Neigung).
+    private let glow = CAGradientLayer()
+    private let glowMask = CAShapeLayer()
+    private let shade = CAGradientLayer()
+    private let shadeMask = CAShapeLayer()
+    private var light = CGPoint.zero
+    private var lightStrength: CGFloat = 0
     private let centerButton = CAGradientLayer()
     private let centerMask = CAShapeLayer()
     private let centerRim = CAShapeLayer()
@@ -41,6 +48,12 @@ final class ClickWheelView: UIView {
         ring.shadowOffset = CGSize(width: 0, height: 2)
         ring.shadowRadius = 6
         layer.addSublayer(ring)
+        for (g, m) in [(glow, glowMask), (shade, shadeMask)] {
+            g.type = .radial
+            g.mask = m
+            g.isHidden = true
+            layer.addSublayer(g)
+        }
 
         centerButton.mask = centerMask
         layer.addSublayer(centerButton)
@@ -71,6 +84,38 @@ final class ClickWheelView: UIView {
         centerRim.strokeColor = theme.centerRim.cgColor
         menuLabel.textColor = theme.wheelLabel
         [nextIcon, prevIcon, playIcon].forEach { $0.fillColor = theme.wheelLabel.cgColor }
+        applyLight()
+    }
+
+    /// Lichtrichtung setzen (x/y je -1 … 1); `strength` 0 schaltet den Effekt aus.
+    func setLight(x: CGFloat, y: CGFloat, strength: CGFloat) {
+        light = CGPoint(x: x, y: y)
+        lightStrength = strength
+        applyLight()
+    }
+
+    private func applyLight() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let on = lightStrength > 0
+        glow.isHidden = !on
+        shade.isHidden = !on
+        // Ruhelage: Licht kommt von oben links.
+        let lx = -0.12 - light.x * 0.32, ly = -0.22 - light.y * 0.32
+        let dark = theme.wheel.luminance < 0.5
+        let glowAlpha = min(0.5, (dark ? 0.16 : 0.10) * lightStrength)
+        let shadeAlpha = min(0.4, (dark ? 0.18 : 0.10) * lightStrength)
+        glow.colors = [UIColor(white: 1, alpha: glowAlpha).cgColor, UIColor(white: 1, alpha: 0).cgColor]
+        glow.startPoint = CGPoint(x: 0.5 + lx, y: 0.5 + ly)
+        glow.endPoint = CGPoint(x: glow.startPoint.x + 0.6, y: glow.startPoint.y + 0.6)
+        shade.colors = [UIColor(white: 0, alpha: shadeAlpha).cgColor, UIColor(white: 0, alpha: 0).cgColor]
+        shade.startPoint = CGPoint(x: 0.5 - lx * 1.4, y: 0.5 - ly * 1.4)
+        shade.endPoint = CGPoint(x: shade.startPoint.x + 0.75, y: shade.startPoint.y + 0.75)
+        // Mitteltaste: Verlauf dreht sich leicht mit.
+        let tilt = on ? light.x * 0.35 : 0
+        centerButton.startPoint = CGPoint(x: 0.5 + tilt, y: 0)
+        centerButton.endPoint = CGPoint(x: 0.5 - tilt, y: 1)
+        CATransaction.commit()
     }
 
     override func layoutSubviews() {
@@ -84,6 +129,11 @@ final class ClickWheelView: UIView {
         ring.frame = bounds
         ring.path = UIBezierPath(ovalIn: ringRect).cgPath
         ring.shadowPath = ring.path
+        for (g, m) in [(glow, glowMask), (shade, shadeMask)] {
+            g.frame = bounds
+            m.frame = bounds
+            m.path = ring.path
+        }
 
         let cr = centerRadius
         let centerRect = CGRect(x: c.x - cr, y: c.y - cr, width: 2 * cr, height: 2 * cr)

@@ -246,6 +246,18 @@ enum Icons {
         return p
     }
 
+    static func sun(in r: CGRect) -> UIBezierPath {
+        let c = CGPoint(x: r.midX, y: r.midY)
+        let core = r.width * 0.2
+        let p = UIBezierPath(ovalIn: CGRect(x: c.x - core, y: c.y - core, width: 2 * core, height: 2 * core))
+        for i in 0..<8 {
+            let a = CGFloat(i) * .pi / 4
+            p.move(to: CGPoint(x: c.x + cos(a) * r.width * 0.34, y: c.y + sin(a) * r.width * 0.34))
+            p.addLine(to: CGPoint(x: c.x + cos(a) * r.width * 0.5, y: c.y + sin(a) * r.width * 0.5))
+        }
+        return p
+    }
+
     static func shuffle(in r: CGRect) -> UIBezierPath {
         let w = r.width, h = r.height
         let p = UIBezierPath()

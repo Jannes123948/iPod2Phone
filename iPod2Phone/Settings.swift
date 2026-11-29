@@ -16,7 +16,7 @@ enum ScreenStyle: String, CaseIterable {
 enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
-                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow"]
+                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -28,7 +28,8 @@ enum Settings {
             "caseFinish": CaseFinish.classic.rawValue,
             "screenStyle": ScreenStyle.auto.rawValue,
             "hideCloud": false,
-            "albumsCoverFlow": true
+            "albumsCoverFlow": true,
+            "motionLight": true
         ])
     }
 
@@ -60,6 +61,12 @@ enum Settings {
     static var albumsCoverFlow: Bool {
         get { return bool("albumsCoverFlow") }
         set { defaults.set(newValue, forKey: "albumsCoverFlow") }
+    }
+
+    /// Glanz und Schatten wandern mit der Neigung des iPhones.
+    static var motionLight: Bool {
+        get { return bool("motionLight") }
+        set { defaults.set(newValue, forKey: "motionLight") }
     }
 
     static var deviceColor: DeviceColor {
