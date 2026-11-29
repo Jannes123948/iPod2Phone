@@ -9,7 +9,8 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 
 - Hauptmenü: Wiedergabelisten, Interpreten, Alben, Titel, Genres, Podcasts, Hörbücher, Extras, Einstellungen,
   Titel mischen, Wird wiedergegeben
-- Rechts im Hauptmenü: aktuelles Cover bzw. Cover-Diashow mit langsamem Zoom
+- Rechts im Hauptmenü: aktuelles Cover bzw. Cover-Diashow mit langsamem Zoom – **antippen** spielt das gezeigte Album
+  bzw. öffnet „Wird wiedergegeben“
 - **Click Wheel**
   - Drehen → scrollen (mit Klickgeräusch + Vibration, Beschleunigung bei langen Listen)
   - Schnell drehen → Buchstaben-Schnellsprung (großer Anfangsbuchstabe wird eingeblendet)
@@ -19,7 +20,8 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
   - ⏯ → Wiedergabe/Pause
 - **Wiedergabelisten**: eigene Listen erstellen (inkl. On-The-Go), umbenennen, leeren, löschen, Titel entfernen;
   intelligente Listen: Zuletzt hinzugefügt, Meistgespielt (Top 25), Zuletzt gespielt; dazu die Listen der Mediathek
-- **Cover Flow** wie beim iPod classic: Mitte dreht das Cover um und zeigt die Titelliste, MENU dreht zurück
+- **Cover Flow** wie beim iPod classic: fließendes Scrollen im Tempo des Rads, Mitte dreht das Cover um und zeigt
+  die Titelliste, MENU dreht zurück
 - **Wird wiedergegeben**: Cover mit Spiegelung, Titel/Interpret/Album, Bewertung (Sterne), „3 / 12“, Fortschritt,
   Spulen, Lautstärke, Liedtext
 - **Extras**: Uhr, Stoppuhr (mit Runden), Spiel „Blöcke“ (Ball und Schläger, Rad steuert)

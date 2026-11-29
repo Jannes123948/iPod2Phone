@@ -149,6 +149,7 @@ final class NowPlayingScreen: ScreenView {
         let mp = Player.shared.mp
         shuffleButton.isActive = mp.shuffleMode == .songs || mp.shuffleMode == .albums
         repeatButton.isActive = mp.repeatMode == .one || mp.repeatMode == .all
+        repeatButton.setIcon(mp.repeatMode == .one ? Icons.repeatOneImage : Icons.repeatImage)
         repeatButton.alpha = 1
         lyricsButton.isActive = page == .lyrics
     }
@@ -176,12 +177,37 @@ final class NowPlayingScreen: ScreenView {
         if currentItemID != item.persistentID {
             currentItemID = item.persistentID
             setArtwork(ArtworkCache.image(for: item, size: 500))
-            let lyrics = item.lyrics?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            lyricsView.text = lyrics.isEmpty ? L("Kein Liedtext verfügbar.") : lyrics
-            lyricsView.setContentOffset(.zero, animated: false)
+            loadLyrics(for: item)
         }
         refreshTime()
         setNeedsLayout()
+    }
+
+    /// Liedtext im Hintergrund laden. Das `nowPlayingItem` des System-Players liefert den Text oft nicht mit –
+    /// derselbe Titel aus der Mediathek (per Persistent-ID) schon. Apple-Music-Liedtexte aus dem Katalog
+    /// (die mitlaufenden Texte der Musik-App) gibt iOS an andere Apps nicht heraus.
+    private func loadLyrics(for item: MPMediaItem) {
+        let id = item.persistentID
+        lyricsView.text = L("Liedtext wird geladen…")
+        lyricsView.setContentOffset(.zero, animated: false)
+        DispatchQueue.global(qos: .userInitiated).async {
+            func clean(_ s: String?) -> String { return s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+            var text = clean(item.lyrics)
+            if text.isEmpty {
+                let q = MPMediaQuery()
+                q.addFilterPredicate(MPMediaPropertyPredicate(value: NSNumber(value: id),
+                                                              forProperty: MPMediaItemPropertyPersistentID))
+                text = clean(q.items?.first?.lyrics)
+            }
+            if text.isEmpty {
+                text = clean(item.value(forProperty: MPMediaItemPropertyLyrics) as? String)
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, self.currentItemID == id else { return }
+                self.lyricsView.text = text.isEmpty ? L("Kein Liedtext verfügbar.") : text
+                self.lyricsView.setContentOffset(.zero, animated: false)
+            }
+        }
     }
 
     /// 1–5 Sterne; ohne Bewertung ausgeblendet.

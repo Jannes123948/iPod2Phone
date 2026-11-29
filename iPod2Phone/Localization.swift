@@ -74,6 +74,7 @@ private let englishStrings: [String: String] = [
     "Keine Wiedergabe": "Not Playing",
     "Wähle Musik im Menü": "Choose music in the menu",
     "Kein Liedtext verfügbar.": "No lyrics available.",
+    "Liedtext wird geladen…": "Loading lyrics…",
     "Aus": "Off",
     "Eins": "One",
     "Alle": "All",

@@ -7,8 +7,8 @@ Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 - Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
-- **Python ist nicht installiert** → `gen_pbxproj.py` läuft lokal nicht. IDs sind deterministisch (`A1F…000NN`/`A1B…000NN`,
-  NN = Position in `srcs`), neue Dateien deshalb exakt im Generator-Format in `project.pbxproj` eintragen **und** in `srcs`.
+- Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
+  bzw. `… tools/render.py .` (App-Icons + `docs/mockup.png`). IDs im Projekt sind deterministisch (`A1F…000NN`/`A1B…000NN`, NN = Position in `srcs`).
 - Commit-Nachrichten mit Anführungszeichen: über Datei (`git commit -F`), PowerShell 5.1 zerlegt sonst die Argumente.
 - Entwickelt wird auf **Windows** (kein Xcode lokal!). Gebaut wird ausschließlich über GitHub Actions (macOS-Runner).
 - Installation beim Nutzer: Sideloadly / AltStore (signiert dort mit der eigenen Apple-ID).
@@ -44,7 +44,8 @@ python tools/gen_pbxproj.py .
 - Neue Swift-Datei → Namen in die `srcs`-Liste in `tools/gen_pbxproj.py` eintragen, dann neu generieren (Script prüft, dass alle Dateien existieren).
 - objectVersion 54, Bundle-ID `com.ipod2phone.app`, Info.plist nutzt `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)`.
 - `tools/render.py` (Pillow, Windows-Fonts) erzeugt App-Icons (`Assets.xcassets/AppIcon.appiconset`) und `docs/mockup.png`.
-  Achtung: das Mockup zeigt noch das helle 0.0.1-Design.
+  Mockup = drei Geräte (Hauptmenü, Cover Flow, Wiedergabe) im Standard-Look (schwarz/dunkel); Maße aus dem App-Code (iPhone X),
+  Cover sind erzeugte Platzhalter. Bei Layout-Änderungen in der App auch `render.py` anpassen.
 
 ## Architektur (`iPod2Phone/`)
 
@@ -96,7 +97,7 @@ Modell per `uname` (`iPhoneX,Y`):
 
 ## Offene Punkte / Ideen
 
-- `docs/mockup.png` auf dunkles 0.0.2-Design aktualisieren.
+
 - Vibration und Sideloadly-Fix auf dem Gerät des Nutzers noch unbestätigt.
 - Auf dem Gerät zu prüfen (0.0.3): „Als Nächstes spielen“ (`prepend` mit systemMusicPlayer), Stärke des Lichteffekts,
   Podcasts/Hörbücher (nur sichtbar, wenn sie in der Mediathek liegen).
@@ -105,6 +106,11 @@ Modell per `uname` (`iPhoneX,Y`):
 - Zurück immer über `IPodViewController.back()`: fragt erst `ScreenView.menuPressed()` (Cover Flow dreht so das Cover zurück).
   Weitere Hooks: `allowsSwipeBack` (Cover Flow: nein, dort blättert Wischen), `wheelHaptics` (Cover Flow: nur Klick, keine Vibration).
 - Cover Flow wie iPod classic: Mitte dreht das Cover um → `AlbumBackView` (Titelliste) + `TrackCell` in `CoverFlowScreen.swift`.
+  Scrollen fließend per `CADisplayLink` (`position` läuft `index` hinterher), `zPosition = -|Abstand|` in jedem Bild, Abstände `firstGap`/`stepGap`.
+- Wiedergabe startet per Antippen nur über das Cover rechts im Hauptmenü (`ArtworkSlideshowView.onTap`); Rad-Tasten zählen nur bei
+  kurzem Antippen (< 0,45 s, kaum Bewegung) – Finger auflegen/abheben startete sonst ⏯.
+- Liedtext: `NowPlayingScreen.loadLyrics` holt den Titel per Persistent-ID aus der Mediathek (nowPlayingItem liefert oft keinen Text).
+  Apple-Music-Katalog-Liedtexte sind für Dritt-Apps nicht verfügbar.
 - `ArtworkCache`: Bilder werden auf die angefragte Pixelgröße verkleinert (`downscaled`), Cache 40 MB, Leeren bei Speicherwarnung –
   `MPMediaItemArtwork.image(at:)` liefert sonst oft das Original (vermutete Absturzursache: Speichermangel).
 - Statusleiste: Lade-Blitz, `Settings.batteryStyle` (Symbol / Symbol + Prozent / Prozent / Aus); `Settings.edgeSmoothing`

@@ -71,6 +71,20 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         screen.addSubview(toast)
 
         setupWheel()
+        // Hauptmenü: Antippen des Covers rechts startet die Musik (nur dort startet Wiedergabe per Antippen).
+        slideshow.onTap = { [weak self] album in
+            guard let self = self, !self.locked else { return }
+            let player = Player.shared
+            if let album = album, !album.items.isEmpty {
+                player.play(album.items, startAt: 0)        // gezeigtes Album abspielen
+            } else if player.nowPlayingItem != nil {
+                if !player.isPlaying { player.mp.play() }   // laufenden Titel fortsetzen
+            } else {
+                return
+            }
+            Feedback.press()
+            self.showNowPlaying()
+        }
         motion.onChange = { [weak self] _, _ in self?.updateLight() }
         applyTheme()
 

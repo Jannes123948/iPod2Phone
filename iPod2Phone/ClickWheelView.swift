@@ -38,6 +38,9 @@ final class ClickWheelView: UIView {
     private var holdTimer: Timer?
     private var holding = false
     private var touchInCenter = false
+    /// Beginn der Berührung: Tasten am Rad zählen nur bei kurzem Antippen
+    /// (Finger auflegen, warten, loslassen startete sonst ungewollt die Wiedergabe).
+    private var touchStart: CFTimeInterval = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -200,6 +203,7 @@ final class ClickWheelView: UIView {
         travelled = 0
         accumulated = 0
         holding = false
+        touchStart = CACurrentMediaTime()
         holdTimer?.invalidate()
 
         if distance(p) <= centerRadius {
@@ -259,7 +263,7 @@ final class ClickWheelView: UIView {
             if let t = touches.first, distance(t.location(in: self)) <= centerRadius * 1.3 {
                 onPress?(.center)
             }
-        } else if travelled < 0.2, let b = activeButton {
+        } else if travelled < 0.12, CACurrentMediaTime() - touchStart < 0.45, let b = activeButton {
             onPress?(b)
         }
         reset()

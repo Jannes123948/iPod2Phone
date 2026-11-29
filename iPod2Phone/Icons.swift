@@ -462,6 +462,24 @@ enum Icons {
     static let repeatImage = image(size: CGSize(width: 24, height: 20), stroke: 2, repeatIcon)
     static let quoteImage = textImage("\u{201D}", size: CGSize(width: 24, height: 24), font: UIFont.systemFont(ofSize: 34, weight: .heavy))
 
+    /// Wiederholen "Eins": Wiederholen-Symbol mit einer 1 darin (wie beim iPod).
+    static let repeatOneImage: UIImage = {
+        let size = CGSize(width: 24, height: 20)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor.black.setStroke()
+            let path = Icons.repeatIcon(in: CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2))
+            path.lineWidth = 2
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            path.stroke()
+            let attr: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9, weight: .heavy),
+                                                       .foregroundColor: UIColor.black]
+            let one = "1" as NSString
+            let s = one.size(withAttributes: attr)
+            one.draw(at: CGPoint(x: (size.width - s.width) / 2, y: (size.height - s.height) / 2), withAttributes: attr)
+        }.withRenderingMode(.alwaysTemplate)
+    }()
+
     static let sortImage: UIImage = {
         let size = CGSize(width: 24, height: 24)
         let renderer = UIGraphicsImageRenderer(size: size)

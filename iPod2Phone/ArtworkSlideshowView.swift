@@ -8,8 +8,13 @@ final class ArtworkSlideshowView: UIView {
     private lazy var front: UIImageView = first
     private let placeholder = UILabel()
     private var timer: Timer?
-    private var pool: [MPMediaItemArtwork] = []
+    private var pool: [MPMediaItemCollection] = []
     private var poolLoaded = false
+    /// Gerade gezeigtes Album aus der Diashow (nil = Cover des laufenden Titels oder nichts).
+    private(set) var shownAlbum: MPMediaItemCollection?
+
+    /// Antippen des Covers: übergibt das gezeigte Album (nil, wenn das Cover des laufenden Titels zu sehen ist).
+    var onTap: ((MPMediaItemCollection?) -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -25,6 +30,11 @@ final class ArtworkSlideshowView: UIView {
             iv.alpha = 0
             addSubview(iv)
         }
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+    }
+
+    @objc private func tapped() {
+        onTap?(shownAlbum)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -61,17 +71,20 @@ final class ArtworkSlideshowView: UIView {
         let size = CGSize(width: 600, height: 600)
         // Auf 600 px verkleinern: das Original kann ein Vielfaches an Speicher brauchen.
         if let img = Player.shared.nowPlayingItem?.artwork?.image(at: size) {
+            shownAlbum = nil
             return ArtworkCache.downscaled(img, maxPixels: 600)
         }
         if !poolLoaded {
-            pool = Library.artworkPool()
+            pool = Library.albumPool()
             poolLoaded = true
         }
         for _ in 0..<5 {
-            if let img = pool.randomElement()?.image(at: size) {
+            if let album = pool.randomElement(), let img = album.representativeItem?.artwork?.image(at: size) {
+                shownAlbum = album
                 return ArtworkCache.downscaled(img, maxPixels: 600)
             }
         }
+        shownAlbum = nil
         return nil
     }
 

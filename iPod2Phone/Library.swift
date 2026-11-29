@@ -109,9 +109,9 @@ enum Library {
         return prepared(q).collections ?? []
     }
 
-    /// Cover für die Diashow im Hauptmenü.
-    static func artworkPool(limit: Int = 120) -> [MPMediaItemArtwork] {
-        let all = albums().compactMap { $0.representativeItem?.artwork }
+    /// Alben mit Cover für die Diashow im Hauptmenü.
+    static func albumPool(limit: Int = 120) -> [MPMediaItemCollection] {
+        let all = albums().filter { $0.representativeItem?.artwork != nil }
         return Array(all.shuffled().prefix(limit))
     }
 

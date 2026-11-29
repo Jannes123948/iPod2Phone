@@ -21,6 +21,14 @@ final class CoverFlowScreen: ScreenView {
     private var flipped = false
     /// Dreh-Animation läuft gerade.
     private var flipping = false
+    /// Angezeigte, fließende Position. Läuft dem Ziel `index` Bild für Bild hinterher:
+    /// schnelles Drehen = schnelles Scrollen, jedes Album fährt sichtbar durch (nichts wird übersprungen).
+    private var position: CGFloat = 0
+    private var link: CADisplayLink?
+    private var lastFrame: CFTimeInterval = 0
+    /// Abstand des ersten Seiten-Covers bzw. der weiteren (× Kantenlänge).
+    private let firstGap: CGFloat = 0.72
+    private let stepGap: CGFloat = 0.30
 
     init(albums: [MPMediaItemCollection], extraButtons: [ActionButton]) {
         self.albums = albums
@@ -51,6 +59,7 @@ final class CoverFlowScreen: ScreenView {
             sort?.isActive = self.descending
             self.albums.reverse()
             self.index = max(0, self.albums.count - 1 - self.index)
+            self.position = CGFloat(self.index)
             self.rebuild()
         }
         toolbar.setButtons(right: extraButtons + [sort])
@@ -72,6 +81,11 @@ final class CoverFlowScreen: ScreenView {
 
     override func willAppear() {
         rebuild()
+    }
+
+    override func didDisappear() {
+        stopScrolling()
+        position = CGFloat(index)
     }
 
     override func applyPalette() {
@@ -128,7 +142,7 @@ final class CoverFlowScreen: ScreenView {
         emptyLabel.font = UIFont.systemFont(ofSize: titleSize)
         // Während des Umdrehens nichts verschieben, sonst springt die Animation.
         if !flipping {
-            layoutCovers(animated: false)
+            layoutCovers()
             if flipped { layoutBack() }
         }
     }
@@ -143,6 +157,8 @@ final class CoverFlowScreen: ScreenView {
         covers.values.forEach { $0.removeFromSuperview() }
         covers.removeAll()
         index = max(0, min(index, albums.count - 1))
+        stopScrolling()
+        position = CGFloat(index)
         setNeedsLayout()
         layoutIfNeeded()
         updateLabels()
@@ -175,18 +191,21 @@ final class CoverFlowScreen: ScreenView {
         artistLabel.text = item?.albumArtist ?? item?.artist
     }
 
-    private func layoutCovers(animated: Bool) {
+    /// Cover passend zur fließenden `position` setzen (ohne Animation – die Bewegung macht `scrollStep`).
+    private func layoutCovers() {
         guard !albums.isEmpty, stage.bounds.width > 0 else { return }
         let s = side
         let window = 6
-        let lo = max(0, index - window), hi = min(albums.count - 1, index + window)
+        let center = Int(position.rounded())
+        let lo = max(0, center - window), hi = min(albums.count - 1, center + window)
 
         for (i, v) in covers where i < lo || i > hi {
             v.removeFromSuperview()
             covers[i] = nil
         }
 
-        var changes: [() -> Void] = []
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         for i in lo...hi {
             let v: CoverView
             if let existing = covers[i] {
@@ -194,44 +213,72 @@ final class CoverFlowScreen: ScreenView {
             } else {
                 v = CoverView()
                 v.image = ArtworkCache.image(for: albums[i].representativeItem, size: 400)
-                v.bounds = CGRect(x: 0, y: 0, width: s, height: s * 1.5)
-                v.center = CGPoint(x: stage.bounds.midX, y: centerY + s * 0.25)
-                v.layer.transform = transform(for: i - index + (i > index ? 1 : -1), side: s)
                 stage.insertSubview(v, belowSubview: back)
                 covers[i] = v
             }
             v.bounds = CGRect(x: 0, y: 0, width: s, height: s * 1.5)
             v.center = CGPoint(x: stage.bounds.midX, y: centerY + s * 0.25)
-            let offset = i - index
-            v.layer.zPosition = CGFloat(-abs(offset))
-            let t = transform(for: offset, side: s)
-            let shade: CGFloat = offset == 0 ? 0 : min(0.6, 0.25 + CGFloat(abs(offset)) * 0.07)
-            changes.append {
-                v.layer.transform = t
-                v.shade = shade
-            }
+            let f = CGFloat(i) - position
+            // Je näher an der Mitte, desto weiter vorne – in jedem Bild neu, damit nichts übereinander springt.
+            v.layer.zPosition = -abs(f)
+            v.layer.transform = transform(for: f, side: s)
+            v.shade = abs(f) < 1 ? 0.32 * abs(f) : min(0.6, 0.25 + abs(f) * 0.07)
         }
-        if animated {
-            UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction],
-                           animations: { changes.forEach { $0() } }, completion: nil)
-        } else {
-            changes.forEach { $0() }
-        }
+        CATransaction.commit()
     }
 
-    private func transform(for offset: Int, side s: CGFloat) -> CATransform3D {
-        guard offset != 0 else { return CATransform3DIdentity }
-        let sign: CGFloat = offset > 0 ? 1 : -1
-        let x = sign * (s * 0.62 + CGFloat(abs(offset) - 1) * s * 0.24)
-        var t = CATransform3DMakeTranslation(x, 0, -s * 0.45)
-        t = CATransform3DRotate(t, sign * 1.15, 0, 1, 0)
+    /// Lage eines Covers mit (fließendem) Abstand `f` zur Mitte.
+    private func transform(for f: CGFloat, side s: CGFloat) -> CATransform3D {
+        let a = min(1, abs(f))
+        guard a > 0.0001 else { return CATransform3DIdentity }
+        let sign: CGFloat = f > 0 ? 1 : -1
+        let x = abs(f) <= 1 ? sign * a * s * firstGap : sign * (s * firstGap + (abs(f) - 1) * s * stepGap)
+        var t = CATransform3DMakeTranslation(x, 0, -s * 0.45 * a)
+        t = CATransform3DRotate(t, sign * 1.15 * a, 0, 1, 0)
         return t
     }
 
+    // MARK: Fließendes Scrollen
+
+    private func startScrolling() {
+        guard link == nil else { return }
+        lastFrame = 0
+        let l = CADisplayLink(target: self, selector: #selector(scrollStep(_:)))
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    private func stopScrolling() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func scrollStep(_ l: CADisplayLink) {
+        let dt = lastFrame == 0 ? 1.0 / 60 : min(1.0 / 20, l.timestamp - lastFrame)
+        lastFrame = l.timestamp
+        let diff = CGFloat(index) - position
+        if abs(diff) < 0.002 {
+            position = CGFloat(index)
+            stopScrolling()
+        } else {
+            // Je weiter das Ziel entfernt ist, desto schneller – folgt so dem Tempo am Rad.
+            position += diff * min(1, CGFloat(dt) * 12)
+        }
+        layoutCovers()
+    }
+
+    /// Sofort am Ziel (z. B. vor dem Umdrehen).
+    private func settle() {
+        stopScrolling()
+        position = CGFloat(index)
+        layoutCovers()
+    }
     // MARK: Umdrehen (Rückseite mit Titelliste)
 
     private func openAlbum() {
-        guard albums.indices.contains(index), !flipped, !flipping, let cover = covers[index] else { return }
+        guard albums.indices.contains(index), !flipped, !flipping else { return }
+        settle()
+        guard let cover = covers[index] else { return }
         back.configure(albums[index])
         layoutBack()
         back.center = coverImageCenter
@@ -308,8 +355,8 @@ final class CoverFlowScreen: ScreenView {
         let n = max(0, min(albums.count - 1, index + delta))
         guard n != index else { return false }
         index = n
-        layoutCovers(animated: true)
         updateLabels()
+        startScrolling()
         return true
     }
 
