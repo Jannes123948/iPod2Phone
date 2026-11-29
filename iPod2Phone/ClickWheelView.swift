@@ -41,6 +41,11 @@ final class ClickWheelView: UIView {
     /// Beginn der Berührung: Tasten am Rad zählen nur bei kurzem Antippen
     /// (Finger auflegen, warten, loslassen startete sonst ungewollt die Wiedergabe).
     private var touchStart: CFTimeInterval = 0
+    /// Letzte Fingerposition und zurückgelegter Weg in Punkten (Wischen ≠ Tastendruck).
+    private var lastPoint = CGPoint.zero
+    private var moved: CGFloat = 0
+    /// Finger ist auf dem Ring (nur dort zählt Drehen).
+    private var onRing = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -204,6 +209,9 @@ final class ClickWheelView: UIView {
         accumulated = 0
         holding = false
         touchStart = CACurrentMediaTime()
+        lastPoint = p
+        moved = 0
+        onRing = distance(p) > centerRadius * 1.05
         holdTimer?.invalidate()
 
         if distance(p) <= centerRadius {
@@ -235,17 +243,37 @@ final class ClickWheelView: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard !touchInCenter, !holding, let t = touches.first else { return }
         let p = t.location(in: self)
-        // Zu nah an der Mitte ist der Winkel instabil.
-        guard distance(p) > centerRadius * 0.6 else { return }
+        let dx = p.x - lastPoint.x, dy = p.y - lastPoint.y
+        lastPoint = p
+        moved += hypot(dx, dy)
+        if moved > 10 {
+            holdTimer?.invalidate()
+            holdTimer = nil
+        }
         let a = angle(p)
         var delta = a - lastAngle
         if delta > .pi { delta -= 2 * .pi } else if delta < -.pi { delta += 2 * .pi }
         lastAngle = a
-        travelled += abs(delta)
-        if travelled > 0.2 {
-            holdTimer?.invalidate()
-            holdTimer = nil
+
+        // Nur Kreisbewegung auf dem Ring zählt – nicht über die Mitte wischen.
+        let dist = distance(p)
+        guard dist > centerRadius * 1.05 else {
+            onRing = false
+            return
         }
+        if !onRing {
+            // Gerade (wieder) auf den Ring gekommen: diesen Sprung nicht mitzählen.
+            onRing = true
+            return
+        }
+        // Bewegung in Richtung Mitte / nach außen (gerades Wischen) zählt nicht als Drehen.
+        let rx = (p.x - mid.x) / dist, ry = (p.y - mid.y) / dist
+        let radial = abs(dx * rx + dy * ry)
+        let tangential = abs(dx * ry - dy * rx)
+        guard tangential >= radial * 0.7 else { return }
+        // Ausreißer begrenzen: pro Bewegung höchstens zwei Schritte.
+        delta = max(-stepAngle * 2, min(stepAngle * 2, delta))
+        travelled += abs(delta)
         accumulated += delta
         var steps = 0
         while accumulated >= stepAngle { steps += 1; accumulated -= stepAngle }
@@ -263,7 +291,7 @@ final class ClickWheelView: UIView {
             if let t = touches.first, distance(t.location(in: self)) <= centerRadius * 1.3 {
                 onPress?(.center)
             }
-        } else if travelled < 0.12, CACurrentMediaTime() - touchStart < 0.45, let b = activeButton {
+        } else if travelled < 0.12, moved < 12, CACurrentMediaTime() - touchStart < 0.45, let b = activeButton {
             onPress?(b)
         }
         reset()
@@ -283,5 +311,6 @@ final class ClickWheelView: UIView {
         touchInCenter = false
         travelled = 0
         accumulated = 0
+        moved = 0
     }
 }

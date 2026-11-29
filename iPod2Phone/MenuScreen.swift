@@ -90,7 +90,7 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
 
         letterBadge.textAlignment = .center
         letterBadge.textColor = .white
-        letterBadge.backgroundColor = UIColor(white: 0, alpha: 0.72)
+        letterBadge.backgroundColor = UIColor(white: 0, alpha: 0.55)
         letterBadge.layer.cornerRadius = 10
         letterBadge.clipsToBounds = true
         letterBadge.alpha = 0
@@ -173,9 +173,10 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
         } else {
             tableView.frame = c
         }
-        let badge = round(min(tableView.frame.width, tableView.frame.height) * 0.42)
+        // Buchstabe rechts statt mittig, damit er den blauen Balken nicht verdeckt.
+        let badge = round(min(tableView.frame.width, tableView.frame.height) * 0.26)
         letterBadge.font = UIFont.systemFont(ofSize: round(badge * 0.62), weight: .bold)
-        letterBadge.frame = CGRect(x: tableView.frame.midX - badge / 2, y: tableView.frame.midY - badge / 2,
+        letterBadge.frame = CGRect(x: tableView.frame.maxX - badge - 10, y: tableView.frame.midY - badge / 2,
                                    width: badge, height: badge)
         bringSubviewToFront(letterBadge)
         let rowsVisible: CGFloat = showsToolbar ? 6.6 : 7.2
@@ -278,11 +279,15 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
 
     private func setSelected(_ i: Int) {
         guard i != selectedIndex else { return }
-        let old = selectedIndex
         selectedIndex = i
-        (tableView.cellForRow(at: IndexPath(row: old, section: 0)) as? MenuCell)?.setCurrent(false)
-        (tableView.cellForRow(at: IndexPath(row: i, section: 0)) as? MenuCell)?.setCurrent(true)
         scrollToSelection()
+        // Sofort neu auslegen und alle sichtbaren Zeilen aktualisieren – so ist der blaue Balken
+        // auch beim schnellen Drehen in jedem Bild an der richtigen Stelle (kein Flackern / Verschwinden).
+        tableView.layoutIfNeeded()
+        for cell in tableView.visibleCells {
+            guard let menuCell = cell as? MenuCell, let path = tableView.indexPath(for: cell) else { continue }
+            menuCell.setCurrent(path.row == selectedIndex)
+        }
     }
 
     private func scrollToSelection() {
