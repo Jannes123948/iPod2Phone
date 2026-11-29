@@ -113,6 +113,7 @@ Modell per `uname` (`iPhoneX,Y`):
   Apple-Music-Katalog-Liedtexte sind für Dritt-Apps nicht verfügbar.
 - `ArtworkCache`: Bilder werden auf die angefragte Pixelgröße verkleinert (`downscaled`), Cache 40 MB, Leeren bei Speicherwarnung –
   `MPMediaItemArtwork.image(at:)` liefert sonst oft das Original (vermutete Absturzursache: Speichermangel).
+- Click Wheel: Drehen zählt nur auf dem Ring (> 1,05 × Mittelradius) und nur tangential (radial/gerades Wischen wird ignoriert), max. 2 Schritte pro Bewegung; Tastendruck nur bei < 12 pt Weg und < 0,45 s.
 - Lichteffekt-Untermenü: `Settings.lightCase` / `lightScreen` / `lightWheel` (3D je Teil) + `motionLight` (Bewegungssensor; aus = Ruhelage).
 - Statusleiste: Lade-Blitz, `Settings.batteryStyle` (Symbol / Symbol + Prozent / Prozent / Aus); `Settings.edgeSmoothing`
   (`allowsEdgeAntialiasing` auf gekippten Covern).
