@@ -423,7 +423,7 @@ def screen_coverflow():
     ch = CH - TOOLBAR                    # contentRect-Höhe 307
     stage_y = top + TOOLBAR
     scr.alpha_composite(vgrad(SW * S, CH * S, [(0, (0.08,) * 3), (1, (0, 0, 0))]), (0, top * S))
-    s = round(min(SW * 0.48, ch * 0.56))                      # Cover-Kantenlänge
+    s = round(min(SW * 0.42, ch * 0.56))                      # Cover-Kantenlänge
     center_y = ch * 0.40                                        # Bildmitte in Stage-Koordinaten
     persp = (SW / 2, stage_y + ch / 2)                          # sublayerTransform wirkt um die Stage-Mitte
     dist = max(300, s * 3.2)
@@ -439,7 +439,7 @@ def screen_coverflow():
         else:
             sign = 1 if off > 0 else -1
             angle = sign * 1.15
-            tx = sign * (s * 0.72 + (abs(off) - 1) * s * 0.30)
+            tx = sign * (s * 0.85 + (abs(off) - 1) * s * 0.36)
             tz = -s * 0.45
         paste_3d(stage, img, view_center, (s, s * 1.5), angle, tx, tz, dist, persp, view_center)
     clip = Image.new("L", scr.size, 0)

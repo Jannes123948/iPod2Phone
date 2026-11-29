@@ -106,7 +106,7 @@ Modell per `uname` (`iPhoneX,Y`):
 - Zurück immer über `IPodViewController.back()`: fragt erst `ScreenView.menuPressed()` (Cover Flow dreht so das Cover zurück).
   Weitere Hooks: `allowsSwipeBack` (Cover Flow: nein, dort blättert Wischen), `wheelHaptics` (Cover Flow: nur Klick, keine Vibration).
 - Cover Flow wie iPod classic: Mitte dreht das Cover um → `AlbumBackView` (Titelliste) + `TrackCell` in `CoverFlowScreen.swift`.
-  Scrollen fließend per `CADisplayLink` (`position` läuft `index` hinterher), `zPosition = -|Abstand|` in jedem Bild, Abstände `firstGap`/`stepGap`.
+  Scrollen fließend per `CADisplayLink` (`position` läuft `index` hinterher), `zPosition = -|Abstand|` in jedem Bild, Abstände `firstGap` 0,85 / `stepGap` 0,36, Cover = 42 % der Breite. Spiegelung fest im Bild (`ArtworkCache.reflected`), Laden im Hintergrund (`CoverView.load`) – keine Masken, sonst ruckelt es.
 - Wiedergabe startet per Antippen nur über das Cover rechts im Hauptmenü (`ArtworkSlideshowView.onTap`); Rad-Tasten zählen nur bei
   kurzem Antippen (< 0,45 s, kaum Bewegung) – Finger auflegen/abheben startete sonst ⏯.
 - Liedtext: `NowPlayingScreen.loadLyrics` holt den Titel per Persistent-ID aus der Mediathek (nowPlayingItem liefert oft keinen Text).

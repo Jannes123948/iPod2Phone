@@ -27,8 +27,8 @@ final class CoverFlowScreen: ScreenView {
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
     /// Abstand des ersten Seiten-Covers bzw. der weiteren (× Kantenlänge).
-    private let firstGap: CGFloat = 0.72
-    private let stepGap: CGFloat = 0.30
+    private let firstGap: CGFloat = 0.85
+    private let stepGap: CGFloat = 0.36
 
     init(albums: [MPMediaItemCollection], extraButtons: [ActionButton]) {
         self.albums = albums
@@ -98,7 +98,7 @@ final class CoverFlowScreen: ScreenView {
 
     private var side: CGFloat {
         let c = contentRect
-        return round(min(c.width * 0.48, c.height * 0.56))
+        return round(min(c.width * 0.42, c.height * 0.56))
     }
 
     /// Mitte des Cover-Bildes (in Stage-Koordinaten).
@@ -212,12 +212,14 @@ final class CoverFlowScreen: ScreenView {
                 v = existing
             } else {
                 v = CoverView()
-                v.image = ArtworkCache.image(for: albums[i].representativeItem, size: 400)
+                v.load(albums[i].representativeItem)
                 stage.insertSubview(v, belowSubview: back)
                 covers[i] = v
             }
-            v.bounds = CGRect(x: 0, y: 0, width: s, height: s * 1.5)
-            v.center = CGPoint(x: stage.bounds.midX, y: centerY + s * 0.25)
+            let b = CGRect(x: 0, y: 0, width: s, height: s * 1.5)
+            if v.bounds != b { v.bounds = b }
+            let cpt = CGPoint(x: stage.bounds.midX, y: centerY + s * 0.25)
+            if v.center != cpt { v.center = cpt }
             let f = CGFloat(i) - position
             // Je näher an der Mitte, desto weiter vorne – in jedem Bild neu, damit nichts übereinander springt.
             v.layer.zPosition = -abs(f)
@@ -436,76 +438,81 @@ final class CoverFlowScreen: ScreenView {
     }
 }
 
-/// Ein Cover mit Spiegelung darunter.
+/// Ein Cover mit Spiegelung darunter. Die Spiegelung ist fest ins Bild eingerechnet (keine Masken) und
+/// das Bild wird im Hintergrund geladen – so bleibt der Cover Flow auch beim schnellen Scrollen flüssig.
 final class CoverView: UIView {
-    private let imageView = UIImageView()
-    private let reflection = UIImageView()
-    private let reflectionContainer = UIView()
-    private let reflectionMask = CAGradientLayer()
-    private let shadeView = UIView()
-    private let placeholder = UIImageView(image: Icons.noteLarge)
+    private static let queue = DispatchQueue(label: "ipod2phone.coverflow.artwork", qos: .userInitiated)
+    private static let pixelSize: CGFloat = 400
 
-    var image: UIImage? {
-        didSet {
-            imageView.image = image
-            reflection.image = image
-            placeholder.isHidden = image != nil
-            let bg = image == nil ? UIColor(white: 0.22, alpha: 1) : UIColor.clear
-            imageView.backgroundColor = bg
-            reflection.backgroundColor = bg
-        }
-    }
+    private let imageView = UIImageView()
+    private let placeholderBox = UIView()
+    private let placeholder = UIImageView(image: Icons.noteLarge)
+    private let shadeView = UIView()
+    private var token = 0
 
     var shade: CGFloat = 0 { didSet { shadeView.alpha = shade } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        imageView.contentMode = .scaleAspectFill
-        imageView.clipsToBounds = true
-        reflection.contentMode = .scaleAspectFill
-        reflection.clipsToBounds = true
-        reflection.transform = CGAffineTransform(scaleX: 1, y: -1)
-        reflectionContainer.clipsToBounds = true
-        reflectionContainer.addSubview(reflection)
-        reflectionMask.colors = [UIColor(white: 0, alpha: 0.4).cgColor, UIColor.clear.cgColor]
-        reflectionContainer.layer.mask = reflectionMask
+        imageView.contentMode = .scaleToFill
+        placeholderBox.backgroundColor = UIColor(white: 0.22, alpha: 1)
         placeholder.tintColor = UIColor(white: 0.5, alpha: 1)
         placeholder.contentMode = .center
         shadeView.backgroundColor = .black
         shadeView.alpha = 0
-        shadeView.isUserInteractionEnabled = false
-        [imageView, reflectionContainer, placeholder, shadeView].forEach(addSubview)
-        image = nil
+        [placeholderBox, placeholder, imageView, shadeView].forEach {
+            $0.isUserInteractionEnabled = false
+            addSubview($0)
+        }
         applyEdgeSmoothing()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Cover laden: aus dem Cache sofort, sonst im Hintergrund (bis dahin Platzhalter).
+    func load(_ item: MPMediaItem?) {
+        token += 1
+        let current = token
+        if let ready = ArtworkCache.reflected(for: item, size: CoverView.pixelSize, onlyCached: true) {
+            show(ready)
+            return
+        }
+        show(nil)
+        guard item?.artwork != nil else { return }
+        CoverView.queue.async {
+            let img = ArtworkCache.reflected(for: item, size: CoverView.pixelSize, onlyCached: false)
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, self.token == current else { return }
+                self.show(img)
+            }
+        }
+    }
+
+    private func show(_ img: UIImage?) {
+        imageView.image = img
+        placeholderBox.isHidden = img != nil
+        placeholder.isHidden = img != nil
     }
 
     /// Schräg gestellte Cover ohne Treppenkanten (Einstellungen → Darstellung → Kantenglättung).
     func applyEdgeSmoothing() {
         let smooth = Settings.edgeSmoothing
-        for v in [self, imageView, reflectionContainer, reflection, placeholder, shadeView] as [UIView] {
+        for v in [self, imageView, placeholderBox, shadeView] as [UIView] {
             v.layer.allowsEdgeAntialiasing = smooth
-            v.layer.minificationFilter = smooth ? .trilinear : .linear
         }
+        imageView.layer.minificationFilter = smooth ? .trilinear : .linear
     }
-
-    required init?(coder: NSCoder) { fatalError() }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let s = bounds.width
-        imageView.frame = CGRect(x: 0, y: 0, width: s, height: s)
-        placeholder.frame = imageView.frame
-        reflectionContainer.frame = CGRect(x: 0, y: s + 1, width: s, height: bounds.height - s - 1)
-        reflection.bounds = CGRect(x: 0, y: 0, width: s, height: s)
-        reflection.center = CGPoint(x: s / 2, y: s / 2)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        reflectionMask.frame = reflectionContainer.bounds
-        CATransaction.commit()
-        shadeView.frame = bounds
+        let square = CGRect(x: 0, y: 0, width: s, height: s)
+        imageView.frame = bounds
+        placeholderBox.frame = square
+        placeholder.frame = square
+        shadeView.frame = square
     }
 }
-
 /// Rückseite eines Covers (wie beim iPod classic): Kopf mit Album/Interpret, darunter die Titel mit Dauer.
 final class AlbumBackView: UIView, UITableViewDataSource {
     private let headerBackground = CAGradientLayer()

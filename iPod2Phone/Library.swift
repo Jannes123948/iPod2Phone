@@ -147,6 +147,54 @@ enum ArtworkCache {
         return img
     }
 
+    /// Cover-Flow-Bild: Cover (size × size Pixel) mit fest eingerechneter, ausgeblendeter Spiegelung darunter
+    /// (Gesamthöhe 1,5 × size). Ohne Masken muss iOS beim Scrollen nichts extra zeichnen → flüssig.
+    /// `onlyCached: true` liefert nur ein fertiges Bild aus dem Cache (für den Main-Thread).
+    static func reflected(for item: MPMediaItem?, size: CGFloat, onlyCached: Bool) -> UIImage? {
+        guard let item = item, item.artwork != nil else { return nil }
+        let id = item.albumPersistentID != 0 ? item.albumPersistentID : item.persistentID
+        let key = "refl-\(id)-\(Int(size))" as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        if onlyCached { return nil }
+        guard let base = image(for: item, size: size) else { return nil }
+        let px = floor(size)
+        let square = CGRect(x: 0, y: 0, width: px, height: px)
+        // Seitenverhältnis wie .scaleAspectFill
+        let iw = max(1, base.size.width), ih = max(1, base.size.height)
+        let f = max(px / iw, px / ih)
+        let fill = CGRect(x: (px - iw * f) / 2, y: (px - ih * f) / 2, width: iw * f, height: ih * f)
+        let reflRect = CGRect(x: 0, y: px + 1, width: px, height: floor(px * 0.5) - 1)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let img = UIGraphicsImageRenderer(size: CGSize(width: px, height: px * 1.5), format: format).image { ctx in
+            let cg = ctx.cgContext
+            cg.saveGState()
+            cg.clip(to: square)
+            base.draw(in: fill)
+            cg.restoreGState()
+            // Spiegelung: gekippt darunter …
+            cg.saveGState()
+            cg.clip(to: reflRect)
+            cg.translateBy(x: 0, y: 2 * px + 1)
+            cg.scaleBy(x: 1, y: -1)
+            base.draw(in: fill)
+            cg.restoreGState()
+            // … und nach unten ausblenden (40 % → 0 % Deckkraft)
+            cg.saveGState()
+            cg.clip(to: reflRect)
+            cg.setBlendMode(.destinationIn)
+            let colors = [UIColor(white: 0, alpha: 0.4).cgColor, UIColor(white: 0, alpha: 0).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+                cg.drawLinearGradient(gradient, start: CGPoint(x: 0, y: reflRect.minY),
+                                      end: CGPoint(x: 0, y: reflRect.maxY), options: [])
+            }
+            cg.restoreGState()
+        }
+        cache.setObject(img, forKey: key, cost: Int(px * px * 1.5 * 4))
+        return img
+    }
+
     /// Verkleinert ein Bild, sodass die längere Kante höchstens `maxPixels` Pixel hat.
     static func downscaled(_ img: UIImage, maxPixels: CGFloat) -> UIImage {
         let w = img.size.width * img.scale, h = img.size.height * img.scale
