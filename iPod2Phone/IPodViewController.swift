@@ -237,7 +237,8 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
 
     /// Sensor nur laufen lassen, wenn der Effekt an ist (spart Akku).
     private func updateMotion() {
-        if Settings.motionLight && !UIAccessibility.isReduceMotionEnabled {
+        let anyPart = Settings.lightCase || Settings.lightScreen || Settings.lightWheel
+        if Settings.motionLight && anyPart && !UIAccessibility.isReduceMotionEnabled {
             motion.start()
         } else {
             motion.stop()
@@ -246,15 +247,18 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
     }
 
     /// Glanz und Schatten passend zur Neigung verschieben.
+    /// Einstellungen → Darstellung → Lichteffekt: Gehäuse / Bildschirm / Rad einzeln, Bewegungssensor getrennt
+    /// (ohne Sensor bleibt der 3D-Effekt in Ruhelage stehen).
     private func updateLight() {
-        let enabled = Settings.motionLight
-        let k = enabled ? Settings.caseFinish.shine : 0
+        let k = Settings.caseFinish.shine
         let dark = Settings.deviceColor.isDark
         let ox = -motion.x * 0.35, oy = -motion.y * 0.35
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        [shine, shade, glare].forEach { $0.isHidden = !enabled }
+        shine.isHidden = !Settings.lightCase
+        shade.isHidden = !Settings.lightCase
+        glare.isHidden = !Settings.lightScreen
 
         // Diagonaler Glanzstreifen, in Ruhelage im oberen Drittel.
         let shineAlpha = min(0.45, (dark ? 0.10 : 0.24) * k)
@@ -281,7 +285,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         glare.endPoint = CGPoint(x: 1 + ox * 1.6, y: 1 + oy * 1.6)
         CATransaction.commit()
 
-        wheel.setLight(x: motion.x, y: motion.y, strength: k)
+        wheel.setLight(x: motion.x, y: motion.y, strength: Settings.lightWheel ? k : 0)
     }
 
     /// Obersten Bildschirm ersetzen (z. B. Alben: Cover Flow ↔ Liste).

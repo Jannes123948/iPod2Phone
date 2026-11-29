@@ -33,7 +33,7 @@ enum BatteryStyle: String, CaseIterable {
 enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
-                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary"]
+                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary", "lightCase", "lightScreen", "lightWheel"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -50,7 +50,10 @@ enum Settings {
             "language": Language.auto.rawValue,
             "batteryStyle": BatteryStyle.icon.rawValue,
             "edgeSmoothing": true,
-            "playlistsLibrary": true
+            "playlistsLibrary": true,
+            "lightCase": true,
+            "lightScreen": true,
+            "lightWheel": true
         ])
     }
 
@@ -84,7 +87,23 @@ enum Settings {
         set { defaults.set(newValue, forKey: "albumsCoverFlow") }
     }
 
-    /// Glanz und Schatten wandern mit der Neigung des iPhones.
+    /// 3D-/Lichteffekt je Teil des Geräts.
+    static var lightCase: Bool {
+        get { return bool("lightCase") }
+        set { defaults.set(newValue, forKey: "lightCase") }
+    }
+
+    static var lightScreen: Bool {
+        get { return bool("lightScreen") }
+        set { defaults.set(newValue, forKey: "lightScreen") }
+    }
+
+    static var lightWheel: Bool {
+        get { return bool("lightWheel") }
+        set { defaults.set(newValue, forKey: "lightWheel") }
+    }
+
+    /// Bewegungssensor: Glanz und Schatten wandern mit der Neigung des iPhones (sonst Ruhelage).
     static var motionLight: Bool {
         get { return bool("motionLight") }
         set { defaults.set(newValue, forKey: "motionLight") }

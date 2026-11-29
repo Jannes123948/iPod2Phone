@@ -369,11 +369,8 @@ enum Menus {
                                                get: { Settings.caseFinish }, set: { Settings.caseFinish = $0 })) },
                 MenuItem(L("Lichteffekt"))
                     .withIcon(Icons.settingsIcon(Icons.sun))
-                    .withAccessory(.toggle({ Settings.motionLight }))
-                    .onSelect { host in
-                        Settings.motionLight.toggle()
-                        host.applyTheme()
-                    },
+                    .withDetail { lightSummary() }
+                    .onSelect { $0.push(lightSettings()) },
                 MenuItem(L("Kantenglättung"))
                     .withIcon(Icons.settingsIcon(Icons.coverFlow))
                     .withAccessory(.toggle({ Settings.edgeSmoothing }))
@@ -401,6 +398,35 @@ enum Menus {
         }
         screen.reloadsOnAppear = true
         return screen
+    }
+
+    /// Lichteffekt / 3D je Teil des Geräts + Bewegungssensor. Änderungen sind sofort sichtbar.
+    static func lightSettings() -> MenuScreen {
+        return MenuScreen(title: L("Lichteffekt")) {
+            [
+                lightToggle(L("Bewegungssensor"), icon: Icons.sun, get: { Settings.motionLight }, set: { Settings.motionLight = $0 }),
+                lightToggle(L("Gehäuse"), icon: Icons.device, get: { Settings.lightCase }, set: { Settings.lightCase = $0 }),
+                lightToggle(L("Bildschirm"), icon: Icons.screen, get: { Settings.lightScreen }, set: { Settings.lightScreen = $0 }),
+                lightToggle(L("Rad"), icon: Icons.wheel, get: { Settings.lightWheel }, set: { Settings.lightWheel = $0 })
+            ]
+        }
+    }
+
+    private static func lightToggle(_ title: String, icon: @escaping (CGRect) -> UIBezierPath,
+                                    get: @escaping () -> Bool, set: @escaping (Bool) -> Void) -> MenuItem {
+        return MenuItem(title)
+            .withIcon(Icons.settingsIcon(icon))
+            .withAccessory(.toggle(get))
+            .onSelect { host in
+                set(!get())
+                host.applyTheme()
+            }
+    }
+
+    /// Kurzinfo rechts neben "Lichteffekt": Aus / Fest / Bewegung.
+    private static func lightSummary() -> String {
+        guard Settings.lightCase || Settings.lightScreen || Settings.lightWheel else { return L("Aus") }
+        return Settings.motionLight ? L("Bewegung") : L("Fest")
     }
 
     /// Sprachauswahl. Nach dem Wechsel wird die Navigation in der neuen Sprache neu aufgebaut.
