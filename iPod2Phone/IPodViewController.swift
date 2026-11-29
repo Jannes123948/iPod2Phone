@@ -168,6 +168,25 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: work)
     }
 
+    /// Texteingabe (z. B. Name einer Wiedergabeliste). `completion` nur bei nicht-leerem Text.
+    func askForText(title: String, initial: String, action: String, completion: @escaping (String) -> Void) {
+        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = initial
+            field.placeholder = L("Name")
+            field.autocapitalizationType = .sentences
+            field.clearButtonMode = .whileEditing
+        }
+        alert.addAction(UIAlertAction(title: L("Abbrechen"), style: .cancel, handler: nil))
+        alert.addAction(UIAlertAction(title: action, style: .default, handler: { [weak alert] _ in
+            let text = alert?.textFields?.first?.text ?? ""
+            let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return }
+            completion(name)
+        }))
+        present(alert, animated: true, completion: nil)
+    }
+
     /// Navigation neu aufbauen (z. B. nach Sprachwechsel): Hauptmenü + `path`.
     func rebuild(path: [ScreenView]) {
         guard !animating else { return }

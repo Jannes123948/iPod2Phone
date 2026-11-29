@@ -54,9 +54,24 @@ enum Menus {
 
     // MARK: Mediathek
 
+    /// Wiedergabelisten: Neue Liste, On-The-Go + eigene Listen, intelligente Listen, dann die Listen der Mediathek.
     static func playlists() -> MenuScreen {
-        return MenuScreen(title: L("Wiedergabelisten"), thumbnails: true, sortable: true) {
+        let screen = MenuScreen(title: L("Wiedergabelisten"), thumbnails: true, sortable: true) {
             var items: [MenuItem] = [
+                MenuItem(L("Neue Wiedergabeliste…"))
+                    .withIcon(Icons.settingsIcon(Icons.plus))
+                    .withAccessory(.none)
+                    .asPinned()
+                    .onSelect { host in
+                        host.askForText(title: L("Neue Wiedergabeliste"), initial: "", action: L("Erstellen")) { name in
+                            CustomPlaylists.create(name: name)
+                            (host.topScreen as? MenuScreen)?.reload()
+                            host.showToast(L("Erstellt"))
+                        }
+                    }
+            ]
+            items += CustomPlaylists.all.map(customPlaylistItem)
+            items += [
                 smartList(L("Zuletzt hinzugefügt"), icon: Icons.clock) { Library.recentlyAdded() },
                 smartList(L("Meistgespielt"), icon: Icons.star) { Library.mostPlayed() },
                 smartList(L("Zuletzt gespielt"), icon: Icons.clock) { Library.recentlyPlayed() }
@@ -68,10 +83,13 @@ enum Menus {
                     .withArtwork(list.representativeItem)
                     .withDetail { Library.titleCount(count) }
                     .onSelect { $0.push(songs(title: name) { Library.visibleItems(list) }) }
-                    .onHold { queueNext(Library.visibleItems(list), $0) }
+                    .onHold { $0.push(actions(title: name) { Library.visibleItems(list) }) }
             }
             return items
         }
+        // Nach Anlegen/Löschen/Hinzufügen aktuelle Zahlen zeigen.
+        screen.reloadsOnAppear = true
+        return screen
     }
 
     /// Intelligente Liste (bleibt oben, Reihenfolge fest vorgegeben).
@@ -128,7 +146,7 @@ enum Menus {
                     .withArtwork(item)
                     .withDetail { Library.titleCount(col.count) }
                     .onSelect { $0.push(songs(title: name, sortable: false) { col.items }) }
-                    .onHold { queueNext(col.items, $0) }
+                    .onHold { $0.push(actions(title: name) { col.items }) }
             }
         }
     }
@@ -143,7 +161,7 @@ enum Menus {
                     .withArtwork(item)
                     .withDetail { Library.titleCount(col.count) }
                     .onSelect { $0.push(songs(title: name, sortable: false) { col.items }) }
-                    .onHold { queueNext(col.items, $0) }
+                    .onHold { $0.push(actions(title: name) { col.items }) }
             }
         }
     }
@@ -155,7 +173,7 @@ enum Menus {
         return MenuScreen(title: title, thumbnails: true, sortable: true) {
             var items = [MenuItem(L("Alle Titel")).withIcon(Icons.noteImage).asPinned()
                 .onSelect { $0.push(songs(title: title, allSongs)) }
-                .onHold { queueNext(allSongs(), $0) }]
+                .onHold { $0.push(actions(title: L("Alle Titel"), allSongs)) }]
             items += albums().map(albumItem)
             return items
         }
@@ -180,12 +198,13 @@ enum Menus {
 
     private static func albumItem(_ col: MPMediaItemCollection) -> MenuItem {
         let item = col.representativeItem
-        return MenuItem(item?.albumTitle ?? L("Unbekanntes Album"))
+        let name = item?.albumTitle ?? L("Unbekanntes Album")
+        return MenuItem(name)
             .withSubtitle(item?.albumArtist ?? item?.artist)
             .withArtwork(item)
             .withDetail { Library.titleCount(col.count) }
             .onSelect { $0.push(albumSongs(col)) }
-            .onHold { queueNext(col.items, $0) }
+            .onHold { $0.push(actions(title: name) { col.items }) }
     }
 
     static func albumSongs(_ col: MPMediaItemCollection) -> MenuScreen {
@@ -193,8 +212,10 @@ enum Menus {
     }
 
     /// Titelliste. `sortable: false` für Listen mit fester Reihenfolge (intelligente Listen, Podcasts, Hörbücher).
-    static func songs(title: String, sortable: Bool = true, _ load: @escaping () -> [MPMediaItem]) -> MenuScreen {
-        return MenuScreen(title: title, thumbnails: true, sortable: sortable) {
+    /// `playlistID`: eigene Liste → Optionen enthalten "Aus Wiedergabeliste entfernen", Liste lädt bei Rückkehr neu.
+    static func songs(title: String, sortable: Bool = true, playlistID: String? = nil,
+                      _ load: @escaping () -> [MPMediaItem]) -> MenuScreen {
+        let screen = MenuScreen(title: title, thumbnails: true, sortable: sortable) {
             let list = load()
             guard !list.isEmpty else { return [] }
             var items: [MenuItem] = []
@@ -223,10 +244,13 @@ enum Menus {
                         Player.shared.play(queue, startAt: descending ? list.count - 1 - i : i)
                         host.showNowPlaying()
                     }
-                    .onHold { queueNext([song], $0) })
+                    .onHold { $0.push(actions(title: song.title ?? L("Unbekannter Titel"), playlistID: playlistID,
+                                              songID: song.persistentID) { return [song] }) })
             }
             return items
         }
+        screen.reloadsOnAppear = playlistID != nil
+        return screen
     }
 
     // MARK: Extras

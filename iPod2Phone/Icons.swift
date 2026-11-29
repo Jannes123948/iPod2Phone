@@ -262,6 +262,28 @@ enum Icons {
         return p
     }
 
+    static func plus(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath(ovalIn: r)
+        p.move(to: CGPoint(x: r.midX, y: r.minY + r.height * 0.25))
+        p.addLine(to: CGPoint(x: r.midX, y: r.maxY - r.height * 0.25))
+        p.move(to: CGPoint(x: r.minX + r.width * 0.25, y: r.midY))
+        p.addLine(to: CGPoint(x: r.maxX - r.width * 0.25, y: r.midY))
+        return p
+    }
+
+    /// Wiedergabeliste: drei Zeilen mit Punkten.
+    static func list(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath()
+        for i in 0..<3 {
+            let y = r.minY + r.height * (0.2 + CGFloat(i) * 0.3)
+            let d = r.width * 0.12
+            p.append(UIBezierPath(ovalIn: CGRect(x: r.minX, y: y - d / 2, width: d, height: d)))
+            p.move(to: CGPoint(x: r.minX + r.width * 0.3, y: y))
+            p.addLine(to: CGPoint(x: r.maxX, y: y))
+        }
+        return p
+    }
+
     static func battery(in r: CGRect) -> UIBezierPath {
         let body = CGRect(x: r.minX, y: r.minY + r.height * 0.25, width: r.width * 0.86, height: r.height * 0.5)
         let p = UIBezierPath(roundedRect: body, cornerRadius: r.height * 0.08)

@@ -318,14 +318,16 @@ final class CoverFlowScreen: ScreenView {
         if flipped { playSelected() } else { openAlbum() }
     }
 
-    /// Mitte halten: Album bzw. gewählten Titel als Nächstes spielen.
+    /// Mitte halten: Optionen (als Nächstes, On-The-Go, Wiedergabeliste) für Album bzw. gewählten Titel.
     override func centerHeld() {
         guard !flipping, let host = host else { return }
         if flipped {
             guard back.items.indices.contains(back.selected) else { return }
-            Menus.queueNext([back.items[back.selected]], host)
+            let song = back.items[back.selected]
+            host.push(Menus.actions(title: song.title ?? L("Unbekannter Titel")) { return [song] })
         } else if albums.indices.contains(index) {
-            Menus.queueNext(albums[index].items, host)
+            let album = albums[index]
+            host.push(Menus.actions(title: album.representativeItem?.albumTitle ?? L("Unbekanntes Album")) { album.items })
         }
     }
 

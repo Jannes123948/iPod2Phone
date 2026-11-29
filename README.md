@@ -13,16 +13,19 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 - **Click Wheel**
   - Drehen → scrollen (mit Klickgeräusch + Vibration, Beschleunigung bei langen Listen)
   - Schnell drehen → Buchstaben-Schnellsprung (großer Anfangsbuchstabe wird eingeblendet)
-  - Mitte → auswählen, **Mitte halten** → als Nächstes spielen (Titel, Album, Wiedergabeliste)
+  - Mitte → auswählen, **Mitte halten** → Optionen: als Nächstes spielen, zu On-The-Go / zu einer Wiedergabeliste hinzufügen
   - MENU → zurück (alternativ: auf dem Bildschirm nach rechts wischen), **MENU halten** → Tastensperre
   - ⏮ / ⏭ → vorheriger/nächster Titel, gedrückt halten = spulen
   - ⏯ → Wiedergabe/Pause
-- **Wiedergabelisten** mit intelligenten Listen: Zuletzt hinzugefügt, Meistgespielt (Top 25), Zuletzt gespielt
+- **Wiedergabelisten**: eigene Listen erstellen (inkl. On-The-Go), umbenennen, leeren, löschen, Titel entfernen;
+  intelligente Listen: Zuletzt hinzugefügt, Meistgespielt (Top 25), Zuletzt gespielt; dazu die Listen der Mediathek
+- **Cover Flow** wie beim iPod classic: Mitte dreht das Cover um und zeigt die Titelliste, MENU dreht zurück
 - **Wird wiedergegeben**: Cover mit Spiegelung, Titel/Interpret/Album, Bewertung (Sterne), „3 / 12“, Fortschritt,
   Spulen, Lautstärke, Liedtext
 - **Extras**: Uhr, Stoppuhr (mit Runden), Spiel „Blöcke“ (Ball und Schläger, Rad steuert)
 - Einstellungen: Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung (Farben, Gehäuse, Lichteffekt beim
-  Bewegen des iPhones, Bildschirm hell/dunkel, Alben als Cover Flow/Liste), Sprache (Deutsch/Englisch)
+  Bewegen des iPhones, Kantenglättung, Bildschirm hell/dunkel, Akku in der Statusleiste, Alben als Cover Flow/Liste),
+  Sprache (Deutsch/Englisch)
 - Wiedergabe läuft über den System-Musikplayer, spielt also im Hintergrund weiter und erscheint im Kontrollzentrum
 
 > Hinweis: Apple Music wird über die **Mediathek** angesprochen. Titel aus dem Apple-Music-Katalog,

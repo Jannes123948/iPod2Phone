@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - **Python ist nicht installiert** → `gen_pbxproj.py` läuft lokal nicht. IDs sind deterministisch (`A1F…000NN`/`A1B…000NN`,
@@ -66,6 +66,7 @@ python tools/gen_pbxproj.py .
 | `Theme.swift` | `DeviceColor` (9), `WheelColor` (Auto/Weiß/Schwarz/Grau), `AccentColor` (7), `CaseFinish` (Klassisch/Matt/Glänzend), `Theme.current`, `ScreenPalette` (hell/dunkel), `Palette.accent` |
 | `Icons.swift` | Alle Vektor-Icons + Hilfsfunktionen |
 | `Localization.swift` | `Language` (Auto/Deutsch/English), `L("deutscher Text")` → Englisch aus Tabelle (deutscher Text = Schlüssel; neue Texte dort eintragen) |
+| `Playlists.swift` | Eigene Wiedergabelisten `CustomPlaylists` (UserDefaults `customPlaylists`, Persistent-IDs, „On-The-Go“ immer vorhanden) + `Menus.actions` (Optionen beim Mitte-Halten), `addToPlaylist`, `playlistOptions` |
 | `Extras.swift` | `ClockScreen`, `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
 
 Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.onHold` (+ langes Antippen) → `Menus.queueNext` /
@@ -118,3 +119,6 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.0.3** – Lichteffekt beim Bewegen, Buchstaben-Schnellsprung, intelligente Listen, Podcasts/Hörbücher, Als Nächstes spielen,
   Sprache Deutsch/Englisch, Extras (Uhr, Stoppuhr, Blöcke), Tastensperre, Sterne-Bewertung.
 - **0.0.3.1** – MENU-Doppeldruck wird nachgeholt, Rad klickt nur bei echter Bewegung, reine Cloud-Wiedergabelisten werden mit ausgeblendet.
+- **0.0.4** – Cover Flow wie iPod classic (Cover umdrehen → Titelliste, nur Klicken, Wischen blättert), eigene Wiedergabelisten +
+  On-The-Go, Mitte halten = Optionsmenü, Lade-Blitz + Akku-Anzeige-Einstellung, Kantenglättung, Absturz-Absicherung (Artwork-Speicher,
+  Main-Thread).
