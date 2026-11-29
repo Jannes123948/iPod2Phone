@@ -4,12 +4,11 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - **Python ist nicht installiert** → `gen_pbxproj.py` läuft lokal nicht. IDs sind deterministisch (`A1F…000NN`/`A1B…000NN`,
   NN = Position in `srcs`), neue Dateien deshalb exakt im Generator-Format in `project.pbxproj` eintragen **und** in `srcs`.
-- `tools/` und `CLAUDE.md` sind (noch) nicht im Repo.
 - Commit-Nachrichten mit Anführungszeichen: über Datei (`git commit -F`), PowerShell 5.1 zerlegt sonst die Argumente.
 - Entwickelt wird auf **Windows** (kein Xcode lokal!). Gebaut wird ausschließlich über GitHub Actions (macOS-Runner).
 - Installation beim Nutzer: Sideloadly / AltStore (signiert dort mit der eigenen Apple-ID).
@@ -111,3 +110,4 @@ Modell per `uname` (`iPhoneX,Y`):
   Z–A-Reihenfolge in der Warteschlange, Lautstärkebalken folgt Tasten, Restzeit > 1 h.
 - **0.0.3** – Lichteffekt beim Bewegen, Buchstaben-Schnellsprung, intelligente Listen, Podcasts/Hörbücher, Als Nächstes spielen,
   Sprache Deutsch/Englisch, Extras (Uhr, Stoppuhr, Blöcke), Tastensperre, Sterne-Bewertung.
+- **0.0.3.1** – MENU-Doppeldruck wird nachgeholt, Rad klickt nur bei echter Bewegung, reine Cloud-Wiedergabelisten werden mit ausgeblendet.
