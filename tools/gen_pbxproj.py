@@ -124,9 +124,9 @@ o.append(conf(C_PR, "Release", common + [("DEBUG_INFORMATION_FORMAT", '"dwarf-wi
                                          ("SWIFT_COMPILATION_MODE", "wholemodule"), ("SWIFT_OPTIMIZATION_LEVEL", '"-O"'),
                                          ("VALIDATE_PRODUCT", "YES")]))
 tgt = [("ASSETCATALOG_COMPILER_APPICON_NAME", "AppIcon"), ("CODE_SIGN_STYLE", "Automatic"),
-       ("CURRENT_PROJECT_VERSION", "9"), ("INFOPLIST_FILE", "iPod2Phone/Info.plist"),
+       ("CURRENT_PROJECT_VERSION", "10"), ("INFOPLIST_FILE", "iPod2Phone/Info.plist"),
        ("IPHONEOS_DEPLOYMENT_TARGET", "12.0"), ("LD_RUNPATH_SEARCH_PATHS", '"$(inherited) @executable_path/Frameworks"'),
-       ("MARKETING_VERSION", "0.0.5.2"), ("PRODUCT_BUNDLE_IDENTIFIER", "com.ipod2phone.app"),
+       ("MARKETING_VERSION", "0.0.6"), ("PRODUCT_BUNDLE_IDENTIFIER", "com.ipod2phone.app"),
        ("PRODUCT_NAME", '"$(TARGET_NAME)"'), ("SWIFT_VERSION", "5.0"), ("TARGETED_DEVICE_FAMILY", "1")]
 o.append(conf(C_TD, "Debug", tgt))
 o.append(conf(C_TR, "Release", tgt))
