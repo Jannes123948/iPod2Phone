@@ -23,9 +23,12 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 - **Cover Flow** wie beim iPod classic: fließendes Scrollen im Tempo des Rads, Mitte dreht das Cover um und zeigt
   die Titelliste, MENU dreht zurück
 - **Wird wiedergegeben**: Cover mit Spiegelung, Titel/Interpret/Album, Bewertung (Sterne), „3 / 12“, Fortschritt,
-  Spulen, Lautstärke, Liedtext
+  Spulen, Lautstärke, Liedtext (aus der Datei oder aus dem Internet über [LRCLIB](https://lrclib.net), wenn vorhanden
+  mitlaufend mit hervorgehobener Zeile; abschaltbar unter Verhalten)
 - **Extras**: Uhr, Stoppuhr (mit Runden), Spiel „Blöcke“ (Ball und Schläger, Rad steuert)
-- Einstellungen: Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung (Farben, Gehäuse, Lichteffekt beim
+- **Stil „Holo“**: unten ein iPod ohne Display, der Bildschirm schwebt als Projektion darüber (Lichtkegel, Leuchten,
+  Zeilenraster); Hintergrund- und Strahlfarbe wählbar, Animation abschaltbar
+- Einstellungen: Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung (Stil, Farben, Gehäuse, Lichteffekt beim
   Bewegen des iPhones, Kantenglättung, Bildschirm hell/dunkel, Akku in der Statusleiste, Alben als Cover Flow/Liste),
   Sprache (Deutsch/Englisch)
 - Wiedergabe läuft über den System-Musikplayer, spielt also im Hintergrund weiter und erscheint im Kontrollzentrum

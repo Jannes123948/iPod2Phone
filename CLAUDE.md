@@ -68,6 +68,8 @@ python tools/gen_pbxproj.py .
 | `Icons.swift` | Alle Vektor-Icons + Hilfsfunktionen |
 | `Localization.swift` | `Language` (Auto/Deutsch/English), `L("deutscher Text")` → Englisch aus Tabelle (deutscher Text = Schlüssel; neue Texte dort eintragen) |
 | `Playlists.swift` | Eigene Wiedergabelisten `CustomPlaylists` (UserDefaults `customPlaylists`, Persistent-IDs, „On-The-Go“ immer vorhanden) + `Menus.actions` (Optionen beim Mitte-Halten), `addToPlaylist`, `playlistOptions` |
+| `Lyrics.swift` | `LyricsService`: Liedtext aus Mediathek → Cache-Ordner `Caches/Lyrics/<id>.json` → LRCLIB (`lrclib.net/api/get`, dann `/api/search`, Dauer ±3 s, mitlaufend bevorzugt); `Lyrics.lines` parst LRC |
+| `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `HoloBackground` (8), `HoloBeam` (8, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Lichtkegel, Sender, Leuchten, Raster, Abtastlinie, Schweben/Flackern) |
 | `Extras.swift` | `ClockScreen`, `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
 
 Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.onHold` (+ langes Antippen) → `Menus.queueNext` /
@@ -75,7 +77,7 @@ Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.
 `showToast(_:)`; `rebuild(path:)` baut die Navigation neu (Sprachwechsel, Zurücksetzen); Buchstaben-Schnellsprung in sortierbaren
 `MenuScreen`s (>40 Einträge, schnelles Drehen); `MotionLight` (CoreMotion) in `Theme.swift` für den Lichteffekt.
 
-Einstellungen → **Darstellung**: Gerätefarbe, Radfarbe, Systemfarbe, Gehäuse, Bildschirm (Auto/Hell/Dunkel), Alben anzeigen als. Änderungen rufen `host.applyTheme()` auf und sind sofort sichtbar.
+Einstellungen → **Darstellung**: Stil (Klassisch/Holo; bei Holo zusätzlich Holo-Hintergrund, Holo-Strahl, Holo-Animation), Gerätefarbe, Radfarbe, Systemfarbe, Gehäuse, Bildschirm (Auto/Hell/Dunkel), Alben anzeigen als. Änderungen rufen `host.applyTheme()` auf und sind sofort sichtbar.
 
 ## Haptik / Vibration (`Feedback` in `Settings.swift`)
 
@@ -109,8 +111,14 @@ Modell per `uname` (`iPhoneX,Y`):
   Scrollen fließend per `CADisplayLink` (`position` läuft `index` hinterher), `zPosition = -|Abstand|` in jedem Bild, Abstände `firstGap` 0,85 / `stepGap` 0,36, Cover = 42 % der Breite. Spiegelung fest im Bild (`ArtworkCache.reflected`), Laden im Hintergrund (`CoverView.load`) – keine Masken, sonst ruckelt es.
 - Wiedergabe startet per Antippen nur über das Cover rechts im Hauptmenü (`ArtworkSlideshowView.onTap`); Rad-Tasten zählen nur bei
   kurzem Antippen (< 0,45 s, kaum Bewegung) – Finger auflegen/abheben startete sonst ⏯.
-- Liedtext: `NowPlayingScreen.loadLyrics` holt den Titel per Persistent-ID aus der Mediathek (nowPlayingItem liefert oft keinen Text).
-  Apple-Music-Katalog-Liedtexte sind für Dritt-Apps nicht verfügbar.
+- Liedtext: Apple-Music-Titel liefern über `MPMediaItem.lyrics` **keinen** Text (nur eigene Dateien mit Text) →
+  `LyricsService` lädt aus dem Internet (LRCLIB, ohne Konto, `Settings.onlineLyrics`, Verhalten → „Liedtext aus dem Internet“).
+  Geladen wird erst beim Öffnen der Liedtext-Seite. Mitlaufender Text: aktuelle Zeile fett + automatisch zur Mitte gescrollt
+  (Timer 0,25 s), nach Drehen/Wischen 4 s Pause. „Cache leeren“ löscht auch die gespeicherten Texte.
+- Holo-Stil (`Settings.deviceStyle == .holo`): `IPodViewController.viewDidLayoutSubviews` legt Gerät (`body`/`shine`/`shade`
+  mit Eckenradius) nur unten an, Rad mittig darin, Bildschirm darüber; Rahmen leuchtet (Schatten mit `shadowPath`!).
+  Bildschirm bleibt deckend (kein `alpha` < 1 → sonst Offscreen-Rendering, Cover Flow ruckelt). Animationen nur mit
+  `holoAnimation` und ohne „Bewegung reduzieren“, werden in `appBecameActive` neu gestartet.
 - `ArtworkCache`: Bilder werden auf die angefragte Pixelgröße verkleinert (`downscaled`), Cache 40 MB, Leeren bei Speicherwarnung –
   `MPMediaItemArtwork.image(at:)` liefert sonst oft das Original (vermutete Absturzursache: Speichermangel).
 - Click Wheel: Drehen zählt nur auf dem Ring (> 1,05 × Mittelradius) und nur tangential (radial/gerades Wischen wird ignoriert), max. 2 Schritte pro Bewegung; Tastendruck nur bei < 12 pt Weg und < 0,45 s.

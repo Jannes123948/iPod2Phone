@@ -319,6 +319,7 @@ enum Menus {
                     .withAccessory(.none)
                     .onSelect { _ in
                         ArtworkCache.clear()
+                        LyricsService.clearCache()
                         cacheCleared = true
                     },
                 MenuItem(L("Version"))
@@ -339,14 +340,45 @@ enum Menus {
                 MenuItem(L("Wiederholen")).withDetail { p.repeatText }.withAccessory(.none).onSelect { _ in p.cycleRepeat() },
                 MenuItem(L("Klickgeräusch")).withAccessory(.toggle({ Settings.clickSound })).onSelect { _ in Settings.clickSound.toggle() },
                 MenuItem(L("Vibration")).withAccessory(.toggle({ Settings.haptics })).onSelect { _ in Settings.haptics.toggle() },
+                MenuItem(L("Liedtext aus dem Internet")).withAccessory(.toggle({ Settings.onlineLyrics }))
+                    .onSelect { _ in Settings.onlineLyrics.toggle() },
                 MenuItem(L("Tastensperre")).withDetail { L("MENU halten") }.withAccessory(.none).onSelect { $0.toggleLock() }
             ]
         }
     }
 
     static func appearance() -> MenuScreen {
-        let screen = MenuScreen(title: L("Darstellung")) {
-            [
+        let screen = MenuScreen(title: L("Darstellung")) { () -> [MenuItem] in
+            var items: [MenuItem] = [
+                MenuItem(L("Stil"))
+                    .withIcon(Icons.settingsIcon(Icons.screen))
+                    .withDetail { Settings.deviceStyle.name }
+                    .onSelect { $0.push(choice(title: L("Stil"), options: DeviceStyle.allCases, name: { $0.name },
+                                               get: { Settings.deviceStyle }, set: { Settings.deviceStyle = $0 })) }
+            ]
+            if Settings.deviceStyle == .holo {
+                items += [
+                    MenuItem(L("Holo-Hintergrund"))
+                        .withIcon(Icons.settingsIcon(Icons.palette))
+                        .withDetail { Settings.holoBackground.name }
+                        .onSelect { $0.push(choice(title: L("Holo-Hintergrund"), options: HoloBackground.allCases,
+                                                   name: { $0.name },
+                                                   get: { Settings.holoBackground }, set: { Settings.holoBackground = $0 })) },
+                    MenuItem(L("Holo-Strahl"))
+                        .withIcon(Icons.settingsIcon(Icons.sun))
+                        .withDetail { Settings.holoBeam.name }
+                        .onSelect { $0.push(choice(title: L("Holo-Strahl"), options: HoloBeam.allCases, name: { $0.name },
+                                                   get: { Settings.holoBeam }, set: { Settings.holoBeam = $0 })) },
+                    MenuItem(L("Holo-Animation"))
+                        .withIcon(Icons.settingsIcon(Icons.sun))
+                        .withAccessory(.toggle({ Settings.holoAnimation }))
+                        .onSelect { host in
+                            Settings.holoAnimation.toggle()
+                            host.applyTheme()
+                        }
+                ]
+            }
+            items += [
                 MenuItem(L("Gerätefarbe"))
                     .withIcon(Icons.settingsIcon(Icons.device))
                     .withDetail { Settings.deviceColor.name }
@@ -395,6 +427,7 @@ enum Menus {
                     .withAccessory(.none)
                     .onSelect { _ in Settings.albumsCoverFlow.toggle() }
             ]
+            return items
         }
         screen.reloadsOnAppear = true
         return screen

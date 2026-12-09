@@ -39,6 +39,21 @@ final class NowPlayingScreen: ScreenView {
     private var resetWork: DispatchWorkItem?
     private var currentItemID: MPMediaEntityPersistentID?
 
+    // Liedtext
+    private enum LyricsContent {
+        case message(String)
+        case plain(String)
+        case synced([LyricLine])
+    }
+    private var lyricsContent: LyricsContent = .message("")
+    private var lyricsFont = UIFont.systemFont(ofSize: 15)
+    private var lyricLineRanges: [NSRange] = []
+    private var currentLyricLine = -1
+    /// Nach Drehen/Wischen im Liedtext kurz nicht automatisch mitscrollen.
+    private var manualLyricsScrollUntil: CFTimeInterval = 0
+    /// Titel, dessen Liedtext geladen ist bzw. gerade lädt.
+    private var lyricsItemID: MPMediaEntityPersistentID?
+
     init(volume: VolumeController) {
         self.volume = volume
         super.init(frame: .zero)
@@ -98,7 +113,7 @@ final class NowPlayingScreen: ScreenView {
         refreshItem()
         updateModeButtons()
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             self?.refreshTime()
         }
     }
@@ -124,7 +139,7 @@ final class NowPlayingScreen: ScreenView {
         ratingLabel.textColor = Palette.accent
         elapsedLabel.textColor = p.text
         remainingLabel.textColor = p.text
-        lyricsView.textColor = p.text
+        renderLyrics()
         speakerLow.tintColor = p.text
         speakerHigh.tintColor = p.text
         placeholder.tintColor = p.thumbIcon
@@ -162,7 +177,8 @@ final class NowPlayingScreen: ScreenView {
             titleLabel.text = L("Keine Wiedergabe")
             artistLabel.text = L("Wähle Musik im Menü")
             albumLabel.text = nil
-            lyricsView.text = nil
+            lyricsItemID = nil
+            setLyrics(.message(L("Keine Wiedergabe")))
             setRating(0)
             setArtwork(nil)
             currentItemID = nil
@@ -177,37 +193,145 @@ final class NowPlayingScreen: ScreenView {
         if currentItemID != item.persistentID {
             currentItemID = item.persistentID
             setArtwork(ArtworkCache.image(for: item, size: 500))
-            loadLyrics(for: item)
+            lyricsItemID = nil
+            if page == .lyrics {
+                loadLyrics(for: item)
+            } else {
+                setLyrics(.message(L("Liedtext wird geladen…")))
+            }
         }
         refreshTime()
         setNeedsLayout()
     }
 
-    /// Liedtext im Hintergrund laden. Das `nowPlayingItem` des System-Players liefert den Text oft nicht mit –
-    /// derselbe Titel aus der Mediathek (per Persistent-ID) schon. Apple-Music-Liedtexte aus dem Katalog
-    /// (die mitlaufenden Texte der Musik-App) gibt iOS an andere Apps nicht heraus.
+    // MARK: Liedtext
+
+    /// Liedtext erst laden, wenn die Liedtext-Seite gezeigt wird (spart Datenvolumen).
+    private func ensureLyrics() {
+        guard let item = Player.shared.nowPlayingItem, lyricsItemID != item.persistentID else { return }
+        loadLyrics(for: item)
+    }
+
+    /// Mediathek → Cache → Internet (LRCLIB), siehe `LyricsService`.
     private func loadLyrics(for item: MPMediaItem) {
         let id = item.persistentID
-        lyricsView.text = L("Liedtext wird geladen…")
-        lyricsView.setContentOffset(.zero, animated: false)
-        DispatchQueue.global(qos: .userInitiated).async {
-            func clean(_ s: String?) -> String { return s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
-            var text = clean(item.lyrics)
-            if text.isEmpty {
-                let q = MPMediaQuery()
-                q.addFilterPredicate(MPMediaPropertyPredicate(value: NSNumber(value: id),
-                                                              forProperty: MPMediaItemPropertyPersistentID))
-                text = clean(q.items?.first?.lyrics)
-            }
-            if text.isEmpty {
-                text = clean(item.value(forProperty: MPMediaItemPropertyLyrics) as? String)
-            }
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self, self.currentItemID == id else { return }
-                self.lyricsView.text = text.isEmpty ? L("Kein Liedtext verfügbar.") : text
-                self.lyricsView.setContentOffset(.zero, animated: false)
+        lyricsItemID = id
+        setLyrics(.message(L("Liedtext wird geladen…")))
+        LyricsService.load(for: item) { [weak self] result in
+            guard let self = self, self.lyricsItemID == id else { return }
+            switch result {
+            case .found(let lyrics):
+                let lines = lyrics.lines
+                if lyrics.instrumental && lyrics.plain.isEmpty {
+                    self.setLyrics(.message(L("Instrumental")))
+                } else if lines.count >= 3 {
+                    self.setLyrics(.synced(lines))
+                } else {
+                    self.setLyrics(.plain(lyrics.plain))
+                }
+            case .notFound:
+                let hint = Settings.onlineLyrics ? "" : "\n\n" + L("Einstellungen → Verhalten → Liedtext aus dem Internet")
+                self.setLyrics(.message(L("Kein Liedtext verfügbar.") + hint))
+            case .offline:
+                // Beim nächsten Öffnen erneut versuchen.
+                self.lyricsItemID = nil
+                self.setLyrics(.message(L("Keine Internetverbindung – Liedtext konnte nicht geladen werden.")))
             }
         }
+    }
+
+    private func setLyrics(_ content: LyricsContent) {
+        lyricsContent = content
+        currentLyricLine = -1
+        manualLyricsScrollUntil = 0
+        renderLyrics()
+        lyricsView.setContentOffset(.zero, animated: false)
+        updateLyricsLine(animated: false)
+    }
+
+    private func lyricsParagraph(centered: Bool) -> NSParagraphStyle {
+        let para = NSMutableParagraphStyle()
+        para.alignment = centered ? .center : .natural
+        para.lineSpacing = 2
+        para.paragraphSpacing = centered ? round(lyricsFont.pointSize * 0.5) : 0
+        return para
+    }
+
+    private func lyricLineAttributes(current: Bool) -> [NSAttributedString.Key: Any] {
+        let p = ScreenPalette.current
+        return [.font: current ? UIFont.systemFont(ofSize: lyricsFont.pointSize, weight: .bold) : lyricsFont,
+                .foregroundColor: current ? p.text : p.secondaryText]
+    }
+
+    /// Text neu aufbauen (Inhalt, Schriftgröße oder Farben geändert).
+    private func renderLyrics() {
+        let p = ScreenPalette.current
+        let text = NSMutableAttributedString()
+        lyricLineRanges = []
+        switch lyricsContent {
+        case .message(let message):
+            text.append(NSAttributedString(string: message, attributes: [
+                .font: lyricsFont, .foregroundColor: p.secondaryText, .paragraphStyle: lyricsParagraph(centered: true)]))
+        case .plain(let plain):
+            text.append(NSAttributedString(string: plain, attributes: [
+                .font: lyricsFont, .foregroundColor: p.text, .paragraphStyle: lyricsParagraph(centered: false)]))
+        case .synced(let lines):
+            let para = lyricsParagraph(centered: true)
+            for (i, line) in lines.enumerated() {
+                let body = line.text.isEmpty ? "\u{266A}" : line.text
+                let s = i < lines.count - 1 ? body + "\n" : body
+                var attrs = lyricLineAttributes(current: i == currentLyricLine)
+                attrs[.paragraphStyle] = para
+                lyricLineRanges.append(NSRange(location: text.length, length: (s as NSString).length))
+                text.append(NSAttributedString(string: s, attributes: attrs))
+            }
+        }
+        lyricsView.attributedText = text
+    }
+
+    /// Mitlaufender Liedtext: aktuelle Zeile hervorheben und in die Mitte scrollen.
+    private func updateLyricsLine(animated: Bool) {
+        guard case .synced(let lines) = lyricsContent, !lines.isEmpty else { return }
+        let t = Player.shared.currentTime + 0.15
+        var index = -1
+        for (i, line) in lines.enumerated() {
+            if line.time <= t { index = i } else { break }
+        }
+        if lyricsView.isDragging || lyricsView.isDecelerating {
+            manualLyricsScrollUntil = CACurrentMediaTime() + 4
+        }
+        if index != currentLyricLine {
+            let old = currentLyricLine
+            currentLyricLine = index
+            let storage = lyricsView.textStorage
+            storage.beginEditing()
+            if old >= 0 && old < lyricLineRanges.count {
+                storage.addAttributes(lyricLineAttributes(current: false), range: lyricLineRanges[old])
+            }
+            if index >= 0 && index < lyricLineRanges.count {
+                storage.addAttributes(lyricLineAttributes(current: true), range: lyricLineRanges[index])
+            }
+            storage.endEditing()
+        } else if animated {
+            return
+        }
+        scrollToLyricLine(animated: animated)
+    }
+
+    private func scrollToLyricLine(animated: Bool) {
+        guard page == .lyrics, !lyricsView.isHidden, lyricsView.bounds.height > 0,
+              CACurrentMediaTime() > manualLyricsScrollUntil,
+              currentLyricLine >= 0, currentLyricLine < lyricLineRanges.count else { return }
+        let lm = lyricsView.layoutManager
+        let tc = lyricsView.textContainer
+        lm.ensureLayout(for: tc)
+        let glyphs = lm.glyphRange(forCharacterRange: lyricLineRanges[currentLyricLine], actualCharacterRange: nil)
+        let rect = lm.boundingRect(forGlyphRange: glyphs, in: tc)
+        let inset = lyricsView.textContainerInset
+        let contentH = lm.usedRect(for: tc).height + inset.top + inset.bottom
+        let maxY = max(0, contentH - lyricsView.bounds.height)
+        let y = max(0, min(maxY, rect.midY + inset.top - lyricsView.bounds.height * 0.4))
+        lyricsView.setContentOffset(CGPoint(x: 0, y: round(y)), animated: animated)
     }
 
     /// 1–5 Sterne; ohne Bewertung ausgeblendet.
@@ -234,6 +358,7 @@ final class NowPlayingScreen: ScreenView {
         let current = min(player.currentTime, duration)
         elapsedLabel.text = format(current)
         remainingLabel.text = "-" + format(max(0, duration - current))
+        updateLyricsLine(animated: true)
         if page == .volume || temporaryVolume {
             // Folgt auch den Lautstärketasten am iPhone.
             slider.value = CGFloat(volume.volume)
@@ -268,6 +393,7 @@ final class NowPlayingScreen: ScreenView {
             let before = lyricsView.contentOffset.y
             let y = max(0, min(maxY, before + CGFloat(delta) * 18))
             guard y != before else { return false }
+            manualLyricsScrollUntil = CACurrentMediaTime() + 4
             lyricsView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
             return true
         case .volume:
@@ -296,6 +422,12 @@ final class NowPlayingScreen: ScreenView {
         resetWork?.cancel()
         applyPage()
         updateModeButtons()
+        if page == .lyrics {
+            ensureLyrics()
+            manualLyricsScrollUntil = 0
+            layoutIfNeeded()
+            scrollToLyricLine(animated: false)
+        }
     }
 
     private func scheduleVolumeReset() {
@@ -366,7 +498,11 @@ final class NowPlayingScreen: ScreenView {
 
         // Liedtext
         lyricsView.frame = CGRect(x: 0, y: c.minY, width: W, height: rowY - c.minY - 4)
-        lyricsView.font = UIFont.systemFont(ofSize: max(13, round(H * 0.05)))
+        let lyricsSize = max(13, round(H * 0.05))
+        if lyricsFont.pointSize != lyricsSize {
+            lyricsFont = UIFont.systemFont(ofSize: lyricsSize)
+            renderLyrics()
+        }
 
         // Cover (gekippt) + Spiegelung
         let available = rowY - c.minY

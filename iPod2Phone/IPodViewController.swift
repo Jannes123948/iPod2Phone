@@ -15,6 +15,8 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
     private let content = UIView()
     private let wheel = ClickWheelView()
     private let slideshow = ArtworkSlideshowView()
+    /// Stil "Holo": Lichtkegel, Leuchten und Raster um den projizierten Bildschirm.
+    private let holo = HoloStage()
     let volume = VolumeController()
 
     private var stack: [ScreenView] = []
@@ -54,6 +56,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         bezel.layer.addSublayer(glare)
         view.addSubview(bezel)
         view.addSubview(wheel)
+        holo.install(in: view, bezel: bezel)
 
         swipeBack.addTarget(self, action: #selector(swipedBack))
         swipeBack.direction = .right
@@ -223,8 +226,25 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         body.colors = theme.bodyColors.map { $0.cgColor }
         body.locations = theme.bodyLocations
         CATransaction.commit()
-        bezel.backgroundColor = theme.bezel
-        view.backgroundColor = theme.bodyColors.last
+        if Settings.deviceStyle == .holo {
+            // Projizierter Bildschirm: leuchtender Rahmen in der Strahlfarbe statt Gehäuse.
+            let c = Settings.holoBeam.color
+            view.backgroundColor = Settings.holoBackground.color
+            bezel.backgroundColor = c.withAlphaComponent(0.22)
+            bezel.layer.borderColor = c.withAlphaComponent(0.8).cgColor
+            bezel.layer.borderWidth = 1
+            bezel.layer.shadowColor = c.cgColor
+            bezel.layer.shadowOpacity = 0.75
+            bezel.layer.shadowRadius = 16
+            bezel.layer.shadowOffset = .zero
+        } else {
+            view.backgroundColor = theme.bodyColors.last
+            bezel.backgroundColor = theme.bezel
+            bezel.layer.borderWidth = 0
+            bezel.layer.shadowOpacity = 0
+        }
+        holo.apply(active: Settings.deviceStyle == .holo)
+        view.setNeedsLayout()
         wheel.theme = theme
         screen.backgroundColor = ScreenPalette.current.background
         statusBar.applyPalette()
@@ -317,22 +337,44 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         super.viewDidLayoutSubviews()
         let W = view.bounds.width, H = view.bounds.height
         let safe = view.safeAreaInsets
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        body.frame = view.bounds
-        shine.frame = view.bounds
-        shade.frame = view.bounds
-        CATransaction.commit()
-
         let sideMargin = round(W * 0.043)
         let top = safe.top > 20 ? safe.top : 20
         let bottom = max(safe.bottom, 10)
         let available = H - top - bottom
         let bezelW = W - 2 * sideMargin
-        let bezelH = round(min(bezelW * 1.14, available * 0.53))
-        bezel.frame = CGRect(x: sideMargin, y: top, width: bezelW, height: bezelH)
+        let holoStyle = Settings.deviceStyle == .holo
+        var base = view.bounds
+        let border: CGFloat
 
-        let border: CGFloat = 5
+        if holoStyle {
+            // Unten ein iPod ohne Display (nur Rad), darüber schwebt der Bildschirm.
+            let d = round(min(W * 0.62, H * 0.30))
+            let baseW = min(round(W * 0.8), d + round(W * 0.18))
+            let baseH = d + round(W * 0.14)
+            base = CGRect(x: round((W - baseW) / 2), y: H - bottom - baseH, width: baseW, height: baseH)
+            let gap = max(40, round(H * 0.06))
+            let room = base.minY - gap - top
+            let bezelH = round(min(bezelW * 1.14, room))
+            bezel.frame = CGRect(x: sideMargin, y: top + round((room - bezelH) * 0.4), width: bezelW, height: bezelH)
+            wheel.frame = CGRect(x: base.midX - d / 2, y: base.midY - d / 2, width: d, height: d)
+            border = 4
+        } else {
+            let bezelH = round(min(bezelW * 1.14, available * 0.53))
+            bezel.frame = CGRect(x: sideMargin, y: top, width: bezelW, height: bezelH)
+            border = 5
+        }
+
+        let radius = holoStyle ? round(base.width * 0.13) : 0
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in [body, shine, shade] {
+            layer.frame = base
+            layer.cornerRadius = radius
+            layer.masksToBounds = radius > 0
+        }
+        CATransaction.commit()
+        bezel.layer.shadowPath = UIBezierPath(roundedRect: bezel.bounds, cornerRadius: bezel.layer.cornerRadius).cgPath
+
         screen.frame = bezel.bounds.insetBy(dx: border, dy: border)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -345,10 +387,13 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             stack.last?.frame = content.bounds
         }
 
-        let wheelTop = bezel.frame.maxY
-        let wheelAreaH = H - bottom - wheelTop
-        let d = round(min(W * 0.70, wheelAreaH * 0.86))
-        wheel.frame = CGRect(x: (W - d) / 2, y: wheelTop + (wheelAreaH - d) / 2, width: d, height: d)
+        if !holoStyle {
+            let wheelTop = bezel.frame.maxY
+            let wheelAreaH = H - bottom - wheelTop
+            let d = round(min(W * 0.70, wheelAreaH * 0.86))
+            wheel.frame = CGRect(x: (W - d) / 2, y: wheelTop + (wheelAreaH - d) / 2, width: d, height: d)
+        }
+        holo.layout(bounds: view.bounds, base: base, bezelFrame: bezel.frame, screenFrame: screen.frame)
     }
 
     // MARK: Navigation
@@ -485,6 +530,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
 
     @objc private func appBecameActive() {
         updateMotion()
+        holo.updateAnimations()
         statusBar.updatePlaybackState()
         if let np = stack.last as? NowPlayingScreen {
             np.refreshItem()

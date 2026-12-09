@@ -33,7 +33,8 @@ enum BatteryStyle: String, CaseIterable {
 enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
-                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary", "lightCase", "lightScreen", "lightWheel"]
+                               "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary", "lightCase", "lightScreen", "lightWheel",
+                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -53,7 +54,12 @@ enum Settings {
             "playlistsLibrary": true,
             "lightCase": true,
             "lightScreen": true,
-            "lightWheel": true
+            "lightWheel": true,
+            "onlineLyrics": true,
+            "deviceStyle": DeviceStyle.classic.rawValue,
+            "holoBackground": HoloBackground.black.rawValue,
+            "holoBeam": HoloBeam.cyan.rawValue,
+            "holoAnimation": true
         ])
     }
 
@@ -119,6 +125,34 @@ enum Settings {
     static var edgeSmoothing: Bool {
         get { return bool("edgeSmoothing") }
         set { defaults.set(newValue, forKey: "edgeSmoothing") }
+    }
+
+    /// Liedtext aus dem Internet (LRCLIB), wenn der Titel selbst keinen mitbringt.
+    static var onlineLyrics: Bool {
+        get { return bool("onlineLyrics") }
+        set { defaults.set(newValue, forKey: "onlineLyrics") }
+    }
+
+    /// Klassisch oder "iPod Holo" (Bildschirm als Projektion über einem iPod ohne Display).
+    static var deviceStyle: DeviceStyle {
+        get { return value("deviceStyle", DeviceStyle.classic) }
+        set { defaults.set(newValue.rawValue, forKey: "deviceStyle") }
+    }
+
+    static var holoBackground: HoloBackground {
+        get { return value("holoBackground", HoloBackground.black) }
+        set { defaults.set(newValue.rawValue, forKey: "holoBackground") }
+    }
+
+    static var holoBeam: HoloBeam {
+        get { return value("holoBeam", HoloBeam.cyan) }
+        set { defaults.set(newValue.rawValue, forKey: "holoBeam") }
+    }
+
+    /// Schweben, Flackern und Abtastlinie der Projektion.
+    static var holoAnimation: Bool {
+        get { return bool("holoAnimation") }
+        set { defaults.set(newValue, forKey: "holoAnimation") }
     }
 
     static var batteryStyle: BatteryStyle {

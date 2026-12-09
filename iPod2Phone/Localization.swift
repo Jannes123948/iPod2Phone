@@ -75,6 +75,10 @@ private let englishStrings: [String: String] = [
     "Wähle Musik im Menü": "Choose music in the menu",
     "Kein Liedtext verfügbar.": "No lyrics available.",
     "Liedtext wird geladen…": "Loading lyrics…",
+    "Liedtext aus dem Internet": "Online Lyrics",
+    "Instrumental": "Instrumental",
+    "Keine Internetverbindung – Liedtext konnte nicht geladen werden.": "No internet connection – couldn't load lyrics.",
+    "Einstellungen → Verhalten → Liedtext aus dem Internet": "Settings → Behavior → Online Lyrics",
     "Aus": "Off",
     "Eins": "One",
     "Alle": "All",
@@ -156,6 +160,17 @@ private let englishStrings: [String: String] = [
     "Pink": "Pink",
     "Graphit": "Graphite",
     "Klassisch": "Classic",
+    "Mitternacht": "Midnight",
+    "Petrol": "Teal",
+    "Bordeaux": "Burgundy",
+    "Waldgrün": "Forest Green",
+    "Cyan": "Cyan",
+
+    // Holo
+    "Stil": "Style",
+    "Holo-Hintergrund": "Holo Background",
+    "Holo-Strahl": "Holo Beam",
+    "Holo-Animation": "Holo Animation",
     "Matt": "Matte",
     "Glänzend": "Glossy",
 
