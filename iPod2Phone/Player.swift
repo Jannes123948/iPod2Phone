@@ -1,18 +1,32 @@
 import MediaPlayer
+import AVFoundation
 
-/// Steuert die Wiedergabe über den System-Musikplayer (Apple Music / Musik-App).
-/// Läuft dadurch auch im Hintergrund weiter und erscheint im Kontrollzentrum.
+/// Steuert die Wiedergabe über den app-eigenen Player (`applicationQueuePlayer`): spielt im Hintergrund weiter
+/// (Hintergrundmodus "audio") und erscheint im Kontrollzentrum, endet aber, sobald die App beendet wird
+/// (aus dem App-Umschalter gewischt). Der System-Musikplayer lief dagegen in der Musik-App einfach weiter.
 final class Player {
     static let shared = Player()
 
-    let mp = MPMusicPlayerController.systemMusicPlayer
+    let mp = MPMusicPlayerController.applicationQueuePlayer
     /// Länge der zuletzt von uns gesetzten Warteschlange (0 = unbekannt).
     private(set) var queueCount = 0
     /// Zufall wurde nur für eine "Zufällig wiedergeben"-Aktion eingeschaltet (nicht vom Nutzer).
     private var temporaryShuffle = false
 
     private init() {
+        // Kategorie nur setzen – aktiviert wird erst beim Abspielen (unterbricht andere Apps nicht beim Start).
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
         mp.beginGeneratingPlaybackNotifications()
+    }
+
+    private func activateSession() {
+        try? AVAudioSession.sharedInstance().setActive(true, options: [])
+    }
+
+    /// App wird beendet: Musik anhalten.
+    func stop() {
+        mp.stop()
+        try? AVAudioSession.sharedInstance().setActive(false, options: [])
     }
 
     var nowPlayingItem: MPMediaItem? { return mp.nowPlayingItem }
@@ -35,6 +49,7 @@ final class Player {
         } else if shuffle, let random = items.randomElement() {
             mp.nowPlayingItem = random
         }
+        activateSession()
         mp.play()
     }
 
@@ -56,7 +71,12 @@ final class Player {
     }
 
     func togglePlay() {
-        if isPlaying { mp.pause() } else { mp.play() }
+        if isPlaying {
+            mp.pause()
+        } else {
+            activateSession()
+            mp.play()
+        }
     }
 
     func next() { mp.skipToNextItem() }

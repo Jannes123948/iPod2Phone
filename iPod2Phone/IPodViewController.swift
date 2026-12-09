@@ -81,7 +81,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             if let album = album, !album.items.isEmpty {
                 player.play(album.items, startAt: 0)        // gezeigtes Album abspielen
             } else if player.nowPlayingItem != nil {
-                if !player.isPlaying { player.mp.play() }   // laufenden Titel fortsetzen
+                if !player.isPlaying { player.togglePlay() }   // laufenden Titel fortsetzen
             } else {
                 return
             }

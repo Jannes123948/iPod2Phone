@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -59,7 +59,7 @@ python tools/gen_pbxproj.py .
 | `NowPlayingScreen.swift` | Wiedergabe: gekipptes Cover + Spiegelung, Seiten Fortschritt/Spulen/Lautstärke/Liedtext (Mitteltaste wechselt), Drehen auf Fortschrittsseite = Lautstärke für 2 s; Toolbar: Liedtext, Zufall, Wiederholen |
 | `Menus.swift` | Alle Menüs: Hauptmenü (mit Cover-Slideshow), Wiedergabelisten, Interpreten (+ Compilations), Alben (Cover Flow ↔ Liste), Titel (gepinnt „Zufällig wiedergeben“), Genres, Einstellungen (Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung, Zurücksetzen, Cache leeren, Version), generische `choice<T>`-Auswahlliste |
 | `Library.swift` | `MPMediaQuery`-Wrapper (`prepared()` filtert Cloud-Titel bei `hideCloud`), `ArtworkCache` (NSCache) |
-| `Player.swift` | `MPMusicPlayerController.systemMusicPlayer` (läuft im Hintergrund, Kontrollzentrum); Zufall/Wiederholen; `positionText` „x / N“; `VolumeController` über versteckten `MPVolumeView`-Slider |
+| `Player.swift` | `MPMusicPlayerController.applicationQueuePlayer` (seit 0.0.6.1; Hintergrundmodus `audio`, `AVAudioSession` `.playback` erst beim Abspielen aktiv, Kontrollzentrum; Musik endet mit der App, `applicationWillTerminate` → `Player.stop()`); Zufall/Wiederholen; `positionText` „x / N“; `VolumeController` über versteckten `MPVolumeView`-Slider |
 | `ClickWheelView.swift` | Eigene Touch-Logik: Winkelschritte π/10, Tastenbereiche, Halten zum Spulen |
 | `ArtworkSlideshowView.swift` | Ken-Burns-Slideshow im Hauptmenü |
 | `StatusBarView.swift` | Titel, Uhrzeit, Lautsprecher, Play/Pause, Akku (`BatteryView`) |
@@ -147,3 +147,4 @@ Modell per `uname` (`iPhoneX,Y`):
   (Cover 42 % der Breite, Abstände 0,85 / 0,36).
 - **0.0.6** – Liedtext aus dem Internet (LRCLIB, mitlaufend mit hervorgehobener Zeile, abschaltbar), Stil „Holo“
   (iPod ohne Display, Bildschirm als Projektion; Hintergrund- und Strahlfarbe wählbar, Animation abschaltbar).
+- **0.0.6.1** – Musik endet, wenn die App beendet wird (app-eigener Player statt System-Musikplayer, Hintergrund-Audio).

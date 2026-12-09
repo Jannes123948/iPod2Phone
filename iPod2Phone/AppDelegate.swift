@@ -13,4 +13,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         self.window = window
         return true
     }
+
+    /// Beim Beenden (z. B. aus dem App-Umschalter gewischt) endet auch die Musik.
+    func applicationWillTerminate(_ application: UIApplication) {
+        Player.shared.stop()
+    }
 }

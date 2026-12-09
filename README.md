@@ -31,7 +31,7 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 - Einstellungen: Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung (Stil, Farben, Gehäuse, Lichteffekt beim
   Bewegen des iPhones, Kantenglättung, Bildschirm hell/dunkel, Akku in der Statusleiste, Alben als Cover Flow/Liste),
   Sprache (Deutsch/Englisch)
-- Wiedergabe läuft über den System-Musikplayer, spielt also im Hintergrund weiter und erscheint im Kontrollzentrum
+- Wiedergabe spielt im Hintergrund weiter und erscheint im Kontrollzentrum; wird die App beendet, endet auch die Musik
 
 > Hinweis: Apple Music wird über die **Mediathek** angesprochen. Titel aus dem Apple-Music-Katalog,
 > die nicht in deiner Mediathek sind, tauchen nicht auf (das bräuchte einen MusicKit-Developer-Token).
