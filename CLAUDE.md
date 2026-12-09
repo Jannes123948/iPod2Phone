@@ -69,7 +69,7 @@ python tools/gen_pbxproj.py .
 | `Localization.swift` | `Language` (Auto/Deutsch/English), `L("deutscher Text")` → Englisch aus Tabelle (deutscher Text = Schlüssel; neue Texte dort eintragen) |
 | `Playlists.swift` | Eigene Wiedergabelisten `CustomPlaylists` (UserDefaults `customPlaylists`, Persistent-IDs, „On-The-Go“ immer vorhanden) + `Menus.actions` (Optionen beim Mitte-Halten), `addToPlaylist`, `playlistOptions` |
 | `Lyrics.swift` | `LyricsService`: Liedtext aus Mediathek → Cache-Ordner `Caches/Lyrics/<id>.json` → LRCLIB (`lrclib.net/api/get`, dann `/api/search`, Dauer ±3 s, mitlaufend bevorzugt); `Lyrics.lines` parst LRC |
-| `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `HoloBackground` (8), `HoloBeam` (8, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Lichtkegel, Sender, Leuchten, Raster, Abtastlinie, Schweben/Flackern) |
+| `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `HoloSource` (Box/iPhone), `HoloBackground` (8), `HoloBeam` (8, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Lichtkegel, Sender, Leuchten, Raster, Abtastlinie, Schweben/Flackern) |
 | `Extras.swift` | `ClockScreen`, `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
 
 Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.onHold` (+ langes Antippen) → `Menus.queueNext` /
@@ -115,8 +115,10 @@ Modell per `uname` (`iPhoneX,Y`):
   `LyricsService` lädt aus dem Internet (LRCLIB, ohne Konto, `Settings.onlineLyrics`, Verhalten → „Liedtext aus dem Internet“).
   Geladen wird erst beim Öffnen der Liedtext-Seite. Mitlaufender Text: aktuelle Zeile fett + automatisch zur Mitte gescrollt
   (Timer 0,25 s), nach Drehen/Wischen 4 s Pause. „Cache leeren“ löscht auch die gespeicherten Texte.
-- Holo-Stil (`Settings.deviceStyle == .holo`): `IPodViewController.viewDidLayoutSubviews` legt Gerät (`body`/`shine`/`shade`
-  mit Eckenradius) nur unten an, Rad mittig darin, Bildschirm darüber; Rahmen leuchtet (Schatten mit `shadowPath`!).
+- Holo-Stil (`Settings.deviceStyle == .holo`, seit 0.0.6.2): unten Projektor-Box (`body`/`shine`/`shade` = Vorderseite,
+  `HoloStage` zeichnet Oberseite, Linse, Lämpchen) oder `holoSource == .phone` (kein Gehäuse, Strahl aus der Unterkante).
+  Zwei Lichtkegel (zum Rad, zum Bildschirm) über `HoloGeometry`; Rad als Hologramm (`ClickWheelView.hologram`,
+  Leuchten nur am Rand per Ring-`shadowPath`). Rahmen leuchtet (Schatten mit `shadowPath`!).
   Bildschirm bleibt deckend (kein `alpha` < 1 → sonst Offscreen-Rendering, Cover Flow ruckelt). Animationen nur mit
   `holoAnimation` und ohne „Bewegung reduzieren“, werden in `appBecameActive` neu gestartet.
 - `ArtworkCache`: Bilder werden auf die angefragte Pixelgröße verkleinert (`downscaled`), Cache 40 MB, Leeren bei Speicherwarnung –
@@ -148,3 +150,5 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.0.6** – Liedtext aus dem Internet (LRCLIB, mitlaufend mit hervorgehobener Zeile, abschaltbar), Stil „Holo“
   (iPod ohne Display, Bildschirm als Projektion; Hintergrund- und Strahlfarbe wählbar, Animation abschaltbar).
 - **0.0.6.1** – Musik endet, wenn die App beendet wird (app-eigener Player statt System-Musikplayer, Hintergrund-Audio).
+- **0.0.6.2** – Holo neu: kleine Projektor-Box unten (oder ohne Box, Strahl aus dem iPhone unten), Rad und Bildschirm
+  werden beide projiziert (Rad als leuchtendes Hologramm), Einstellung Holo-Quelle.

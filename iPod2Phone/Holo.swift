@@ -15,6 +15,18 @@ enum DeviceStyle: String, CaseIterable {
     }
 }
 
+/// Woher die Projektion kommt.
+enum HoloSource: String, CaseIterable {
+    case box, phone
+
+    var name: String {
+        switch self {
+        case .box: return L("Projektor-Box")
+        case .phone: return L("iPhone (unten)")
+        }
+    }
+}
+
 /// Hintergrund hinter der Projektion.
 enum HoloBackground: String, CaseIterable {
     case black, midnight, purple, teal, wine, forest, gray, white
@@ -79,12 +91,29 @@ enum HoloBeam: String, CaseIterable {
 
 // MARK: - Projektion
 
-/// Alle Ebenen des Holo-Stils: Hintergrund, Lichtkegel vom Sender oben auf dem Gerät zum Bildschirm,
-/// Leuchten um den Bildschirm und eine Überlagerung (Farbschimmer, Zeilenraster, Abtastlinie).
+/// Wo der Strahl entsteht und was projiziert wird (alles in View-Koordinaten, außer `screenFrame`).
+struct HoloGeometry {
+    /// Linse oben auf der Box bzw. Unterkante des iPhones (Mitte).
+    var emitter: CGPoint
+    var emitterWidth: CGFloat
+    /// Vorderseite der Box (nil = ohne Box, Strahl kommt aus dem iPhone).
+    var boxFront: CGRect?
+    var boxTopHeight: CGFloat
+    var wheelFrame: CGRect
+    var bezelFrame: CGRect
+    /// Bildschirm im Rahmen (Rahmen-Koordinaten).
+    var screenFrame: CGRect
+}
+
+/// Alle Ebenen des Holo-Stils: Hintergrund, Projektor-Box (Oberseite, Linse, Lämpchen), Lichtkegel zum Rad und
+/// zum Bildschirm, Leuchten um den Bildschirm und eine Überlagerung (Farbschimmer, Zeilenraster, Abtastlinie).
 /// Nur `CALayer` – Berührungen gehen ungestört an Bildschirm und Rad.
 final class HoloStage {
     private let backdrop = CAGradientLayer()
     private let halo = CAGradientLayer()
+    private let boxTop = CAShapeLayer()
+    private let lens = CAShapeLayer()
+    private let led = CALayer()
     private let beam = CAGradientLayer()
     private let beamMask = CAShapeLayer()
     private let emitter = CAGradientLayer()
@@ -93,8 +122,11 @@ final class HoloStage {
     private let scanlines = CALayer()
     private let sweep = CAGradientLayer()
     private weak var bezel: UIView?
+    private weak var wheel: UIView?
     private(set) var isActive = false
     private var overlaySize = CGSize.zero
+
+    private var all: [CALayer] { return [backdrop, halo, boxTop, lens, led, beam, emitter, overlay] }
 
     init() {
         for g in [halo, emitter] {
@@ -105,17 +137,22 @@ final class HoloStage {
         beam.mask = beamMask
         overlay.masksToBounds = true
         overlay.cornerRadius = 3
+        led.shadowOffset = .zero
+        led.shadowRadius = 4
+        led.shadowOpacity = 1
         [tint, scanlines, sweep].forEach(overlay.addSublayer)
-        [backdrop, halo, beam, emitter, overlay].forEach { $0.isHidden = true }
+        all.forEach { $0.isHidden = true }
     }
 
-    /// Ebenen einhängen: Hintergrund ganz unten, Strahl unter dem Bildschirmrahmen, Überlagerung im Rahmen.
-    func install(in view: UIView, bezel: UIView) {
+    /// Ebenen einhängen: Hintergrund ganz unten, Box + Strahl unter Bildschirm und Rad, Überlagerung im Rahmen.
+    func install(in view: UIView, bezel: UIView, wheel: UIView) {
         self.bezel = bezel
+        self.wheel = wheel
         view.layer.insertSublayer(backdrop, at: 0)
         view.layer.insertSublayer(halo, above: backdrop)
-        view.layer.insertSublayer(beam, below: bezel.layer)
-        view.layer.insertSublayer(emitter, below: bezel.layer)
+        for layer in [boxTop, lens, led, beam, emitter] {
+            view.layer.insertSublayer(layer, below: bezel.layer)
+        }
         bezel.layer.addSublayer(overlay)
     }
 
@@ -124,16 +161,27 @@ final class HoloStage {
         let bg = Settings.holoBackground.color
         let c = Settings.holoBeam.color
         let lightBackground = bg.luminance > 0.6
+        let box = Settings.holoSource == .box
+        let device = Settings.deviceColor.base
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        [backdrop, halo, beam, emitter, overlay].forEach { $0.isHidden = !active }
+        all.forEach { $0.isHidden = !active }
+        [boxTop, lens, led].forEach { $0.isHidden = !active || !box }
         backdrop.colors = [bg.adjusted(0.07).cgColor, bg.cgColor, bg.adjusted(-0.03).cgColor]
         backdrop.locations = [0, 0.6, 1]
         halo.colors = [c.withAlphaComponent(lightBackground ? 0.30 : 0.34).cgColor, c.withAlphaComponent(0).cgColor]
-        beam.colors = [c.withAlphaComponent(lightBackground ? 0.18 : 0.10).cgColor,
-                       c.withAlphaComponent(lightBackground ? 0.55 : 0.50).cgColor]
+        beam.colors = [c.withAlphaComponent(lightBackground ? 0.16 : 0.08).cgColor,
+                       c.withAlphaComponent(lightBackground ? 0.55 : 0.48).cgColor]
         emitter.colors = [UIColor.white.cgColor, c.withAlphaComponent(0.85).cgColor, c.withAlphaComponent(0).cgColor]
         emitter.locations = [0, 0.3, 1]
+        boxTop.fillColor = device.adjusted(Settings.deviceColor.isDark ? 0.14 : 0.07).cgColor
+        boxTop.strokeColor = UIColor(white: 1, alpha: 0.12).cgColor
+        boxTop.lineWidth = 0.5
+        lens.fillColor = UIColor(white: 0.05, alpha: 1).cgColor
+        lens.strokeColor = c.withAlphaComponent(0.9).cgColor
+        lens.lineWidth = 1
+        led.backgroundColor = c.cgColor
+        led.shadowColor = c.cgColor
         tint.backgroundColor = c.withAlphaComponent(0.07).cgColor
         scanlines.backgroundColor = HoloStage.scanlinePattern(c).cgColor
         sweep.colors = [c.withAlphaComponent(0).cgColor, c.withAlphaComponent(0.14).cgColor, c.withAlphaComponent(0).cgColor]
@@ -141,43 +189,68 @@ final class HoloStage {
         updateAnimations()
     }
 
-    /// `base`: Gerät unten (View-Koordinaten), `bezelFrame`: projizierter Bildschirm (View-Koordinaten),
-    /// `screenFrame`: Bildschirm im Rahmen (Rahmen-Koordinaten).
-    func layout(bounds: CGRect, base: CGRect, bezelFrame: CGRect, screenFrame: CGRect) {
+    func layout(bounds: CGRect, _ g: HoloGeometry) {
         guard isActive else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         backdrop.frame = bounds
-        halo.frame = bezelFrame.insetBy(dx: -bezelFrame.width * 0.3, dy: -bezelFrame.height * 0.22)
+        let b = g.bezelFrame
+        halo.frame = b.insetBy(dx: -b.width * 0.3, dy: -b.height * 0.22)
 
-        // Lichtkegel: schmal am Sender, so breit wie der Bildschirm oben (reicht etwas hinter den Rahmen,
-        // damit beim Schweben keine Lücke entsteht).
-        let ew = round(base.width * 0.3)
-        let mid = base.midX
-        let topY = bezelFrame.maxY - 16
+        // Projektor-Box: Oberseite (Trapez) mit Linse, Lämpchen vorne rechts.
+        if let front = g.boxFront {
+            let inset = round(front.width * 0.07)
+            let top = UIBezierPath()
+            top.move(to: CGPoint(x: front.minX + 2, y: front.minY))
+            top.addLine(to: CGPoint(x: front.minX + inset, y: front.minY - g.boxTopHeight))
+            top.addLine(to: CGPoint(x: front.maxX - inset, y: front.minY - g.boxTopHeight))
+            top.addLine(to: CGPoint(x: front.maxX - 2, y: front.minY))
+            top.close()
+            boxTop.frame = bounds
+            boxTop.path = top.cgPath
+            let lw = g.emitterWidth, lh = max(4, round(g.boxTopHeight * 0.55))
+            lens.frame = bounds
+            lens.path = UIBezierPath(ovalIn: CGRect(x: g.emitter.x - lw / 2, y: g.emitter.y - lh / 2,
+                                                    width: lw, height: lh)).cgPath
+            let d: CGFloat = 4
+            led.frame = CGRect(x: front.maxX - round(front.width * 0.12), y: front.midY - d / 2, width: d, height: d)
+            led.cornerRadius = d / 2
+        }
+
+        // Zwei Lichtkegel aus derselben Quelle: einer zum Rad, einer zum Bildschirm (reicht etwas hinter den
+        // Rahmen, damit beim Schweben keine Lücke entsteht).
+        let e = g.emitter, ew = g.emitterWidth
+        let w = g.wheelFrame
         let path = UIBezierPath()
-        path.move(to: CGPoint(x: mid - ew / 2, y: base.minY + 2))
-        path.addLine(to: CGPoint(x: mid + ew / 2, y: base.minY + 2))
-        path.addLine(to: CGPoint(x: bezelFrame.maxX - 4, y: topY))
-        path.addLine(to: CGPoint(x: bezelFrame.minX + 4, y: topY))
+        path.move(to: CGPoint(x: e.x - ew / 2, y: e.y))
+        path.addLine(to: CGPoint(x: e.x + ew / 2, y: e.y))
+        path.addLine(to: CGPoint(x: w.maxX - 2, y: w.midY))
+        path.addLine(to: CGPoint(x: w.minX + 2, y: w.midY))
+        path.close()
+        let topY = b.maxY - 16
+        path.move(to: CGPoint(x: e.x - ew * 0.3, y: e.y))
+        path.addLine(to: CGPoint(x: e.x + ew * 0.3, y: e.y))
+        path.addLine(to: CGPoint(x: b.maxX - 4, y: topY))
+        path.addLine(to: CGPoint(x: b.minX + 4, y: topY))
         path.close()
         beam.frame = bounds
         beamMask.frame = bounds
         beamMask.path = path.cgPath
         let h = max(1, bounds.height)
         beam.startPoint = CGPoint(x: 0.5, y: topY / h)
-        beam.endPoint = CGPoint(x: 0.5, y: base.minY / h)
-        emitter.frame = CGRect(x: mid - ew / 2 - 12, y: base.minY - 7, width: ew + 24, height: 14)
+        beam.endPoint = CGPoint(x: 0.5, y: e.y / h)
+        let glowH: CGFloat = g.boxFront == nil ? 22 : 14
+        emitter.frame = CGRect(x: e.x - ew / 2 - 14, y: e.y - glowH / 2, width: ew + 28, height: glowH)
 
-        overlay.frame = screenFrame
+        overlay.frame = g.screenFrame
         tint.frame = overlay.bounds
         scanlines.frame = overlay.bounds
-        let band = round(screenFrame.height * 0.3)
-        sweep.frame = CGRect(x: 0, y: -band, width: screenFrame.width, height: band)
+        let band = round(g.screenFrame.height * 0.3)
+        sweep.frame = CGRect(x: 0, y: -band, width: g.screenFrame.width, height: band)
         CATransaction.commit()
 
-        if overlaySize != screenFrame.size {
-            overlaySize = screenFrame.size
+        if overlaySize != g.screenFrame.size {
+            overlaySize = g.screenFrame.size
             updateAnimations()
         }
     }
@@ -185,21 +258,28 @@ final class HoloStage {
     /// Schweben, leichtes Flackern, pulsierender Strahl und Abtastlinie. Aus bei "Bewegung reduzieren".
     func updateAnimations() {
         guard let bezel = bezel else { return }
-        for key in ["holoFloat", "holoFlicker"] { bezel.layer.removeAnimation(forKey: key) }
+        for key in ["holoFloat", "holoFlicker"] {
+            bezel.layer.removeAnimation(forKey: key)
+            wheel?.layer.removeAnimation(forKey: key)
+        }
         beam.removeAnimation(forKey: "holoPulse")
         sweep.removeAnimation(forKey: "holoSweep")
         guard isActive, Settings.holoAnimation, !UIAccessibility.isReduceMotionEnabled else { return }
         let ease = CAMediaTimingFunction(name: .easeInEaseOut)
 
-        let float = CAKeyframeAnimation(keyPath: "transform.translation.y")
-        float.values = [0, -4, 0]
-        float.keyTimes = [0, 0.5, 1]
-        float.timingFunctions = [ease, ease]
-        float.duration = 4.2
-        float.repeatCount = .infinity
-        float.isAdditive = true
-        float.isRemovedOnCompletion = false
-        bezel.layer.add(float, forKey: "holoFloat")
+        func float(_ amount: CGFloat, duration: CFTimeInterval) -> CAKeyframeAnimation {
+            let a = CAKeyframeAnimation(keyPath: "transform.translation.y")
+            a.values = [0, -amount, 0]
+            a.keyTimes = [0, 0.5, 1]
+            a.timingFunctions = [ease, ease]
+            a.duration = duration
+            a.repeatCount = .infinity
+            a.isAdditive = true
+            a.isRemovedOnCompletion = false
+            return a
+        }
+        bezel.layer.add(float(4, duration: 4.2), forKey: "holoFloat")
+        wheel?.layer.add(float(3, duration: 3.6), forKey: "holoFloat")
 
         let flicker = CAKeyframeAnimation(keyPath: "opacity")
         flicker.values = [1, 1, 0.84, 1, 0.93, 1, 1]
@@ -208,6 +288,9 @@ final class HoloStage {
         flicker.repeatCount = .infinity
         flicker.isRemovedOnCompletion = false
         bezel.layer.add(flicker, forKey: "holoFlicker")
+        let wheelFlicker = flicker.copy() as! CAKeyframeAnimation
+        wheelFlicker.duration = 7.3
+        wheel?.layer.add(wheelFlicker, forKey: "holoFlicker")
 
         let pulse = CABasicAnimation(keyPath: "opacity")
         pulse.fromValue = 1

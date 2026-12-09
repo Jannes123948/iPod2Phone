@@ -358,6 +358,11 @@ enum Menus {
             ]
             if Settings.deviceStyle == .holo {
                 items += [
+                    MenuItem(L("Holo-Quelle"))
+                        .withIcon(Icons.settingsIcon(Icons.device))
+                        .withDetail { Settings.holoSource.name }
+                        .onSelect { $0.push(choice(title: L("Holo-Quelle"), options: HoloSource.allCases, name: { $0.name },
+                                                   get: { Settings.holoSource }, set: { Settings.holoSource = $0 })) },
                     MenuItem(L("Holo-Hintergrund"))
                         .withIcon(Icons.settingsIcon(Icons.palette))
                         .withDetail { Settings.holoBackground.name }

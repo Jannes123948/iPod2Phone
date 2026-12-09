@@ -15,7 +15,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
     private let content = UIView()
     private let wheel = ClickWheelView()
     private let slideshow = ArtworkSlideshowView()
-    /// Stil "Holo": Lichtkegel, Leuchten und Raster um den projizierten Bildschirm.
+    /// Stil "Holo": Projektor-Box bzw. Strahl aus dem iPhone, Lichtkegel, Leuchten und Raster.
     private let holo = HoloStage()
     let volume = VolumeController()
 
@@ -56,7 +56,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         bezel.layer.addSublayer(glare)
         view.addSubview(bezel)
         view.addSubview(wheel)
-        holo.install(in: view, bezel: bezel)
+        holo.install(in: view, bezel: bezel, wheel: wheel)
 
         swipeBack.addTarget(self, action: #selector(swipedBack))
         swipeBack.direction = .right
@@ -243,7 +243,11 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             bezel.layer.borderWidth = 0
             bezel.layer.shadowOpacity = 0
         }
-        holo.apply(active: Settings.deviceStyle == .holo)
+        let holoStyle = Settings.deviceStyle == .holo
+        // Ohne Box gibt es kein Gehäuse, mit Box ist das Gehäuse die Vorderseite der Box.
+        body.isHidden = holoStyle && Settings.holoSource == .phone
+        wheel.hologram = holoStyle ? Settings.holoBeam.color : nil
+        holo.apply(active: holoStyle)
         view.setNeedsLayout()
         wheel.theme = theme
         screen.backgroundColor = ScreenPalette.current.background
@@ -276,8 +280,8 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        shine.isHidden = !Settings.lightCase
-        shade.isHidden = !Settings.lightCase
+        shine.isHidden = !Settings.lightCase || body.isHidden
+        shade.isHidden = !Settings.lightCase || body.isHidden
         glare.isHidden = !Settings.lightScreen
 
         // Diagonaler Glanzstreifen, in Ruhelage im oberen Drittel.
@@ -305,7 +309,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         glare.endPoint = CGPoint(x: 1 + ox * 1.6, y: 1 + oy * 1.6)
         CATransaction.commit()
 
-        wheel.setLight(x: motion.x, y: motion.y, strength: Settings.lightWheel ? k : 0)
+        wheel.setLight(x: motion.x, y: motion.y, strength: Settings.lightWheel && wheel.hologram == nil ? k : 0)
     }
 
     /// Obersten Bildschirm ersetzen (z. B. Alben: Cover Flow ↔ Liste).
@@ -345,26 +349,47 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         let holoStyle = Settings.deviceStyle == .holo
         var base = view.bounds
         let border: CGFloat
+        var holoGeometry: HoloGeometry?
 
         if holoStyle {
-            // Unten ein iPod ohne Display (nur Rad), darüber schwebt der Bildschirm.
-            let d = round(min(W * 0.62, H * 0.30))
-            let baseW = min(round(W * 0.8), d + round(W * 0.18))
-            let baseH = d + round(W * 0.14)
-            base = CGRect(x: round((W - baseW) / 2), y: H - bottom - baseH, width: baseW, height: baseH)
-            let gap = max(40, round(H * 0.06))
-            let room = base.minY - gap - top
+            // Unten die Projektor-Box (oder nur die Unterkante des iPhones, etwa beim Home-Button);
+            // von dort gehen Strahlen nach oben zum projizierten Rad und zum Bildschirm.
+            let boxSource = Settings.holoSource == .box
+            let emitter: CGPoint
+            let emitterW: CGFloat
+            var boxFront: CGRect?
+            var boxTopH: CGFloat = 0
+            if boxSource {
+                let boxW = round(W * 0.46), boxH = round(W * 0.10)
+                boxTopH = round(boxH * 0.45)
+                let front = CGRect(x: round((W - boxW) / 2), y: H - bottom - boxH, width: boxW, height: boxH)
+                boxFront = front
+                base = front
+                emitter = CGPoint(x: front.midX, y: front.minY - round(boxTopH / 2))
+                emitterW = round(boxW * 0.34)
+            } else {
+                emitter = CGPoint(x: W / 2, y: H - 1)
+                emitterW = round(W * 0.2)
+            }
+            let d = round(min(W * 0.58, H * 0.28))
+            let sourceTop = boxFront.map { $0.minY - boxTopH } ?? (H - bottom - 6)
+            let wheelGap = max(30, round(H * 0.05))
+            let wheelY = sourceTop - wheelGap - d
+            wheel.frame = CGRect(x: round((W - d) / 2), y: wheelY, width: d, height: d)
+            let room = wheelY - max(14, round(H * 0.025)) - top
             let bezelH = round(min(bezelW * 1.14, room))
             bezel.frame = CGRect(x: sideMargin, y: top + round((room - bezelH) * 0.4), width: bezelW, height: bezelH)
-            wheel.frame = CGRect(x: base.midX - d / 2, y: base.midY - d / 2, width: d, height: d)
             border = 4
+            holoGeometry = HoloGeometry(emitter: emitter, emitterWidth: emitterW, boxFront: boxFront,
+                                        boxTopHeight: boxTopH, wheelFrame: wheel.frame, bezelFrame: bezel.frame,
+                                        screenFrame: .zero)
         } else {
             let bezelH = round(min(bezelW * 1.14, available * 0.53))
             bezel.frame = CGRect(x: sideMargin, y: top, width: bezelW, height: bezelH)
             border = 5
         }
 
-        let radius = holoStyle ? round(base.width * 0.13) : 0
+        let radius: CGFloat = holoStyle ? 6 : 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for layer in [body, shine, shade] {
@@ -393,7 +418,10 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             let d = round(min(W * 0.70, wheelAreaH * 0.86))
             wheel.frame = CGRect(x: (W - d) / 2, y: wheelTop + (wheelAreaH - d) / 2, width: d, height: d)
         }
-        holo.layout(bounds: view.bounds, base: base, bezelFrame: bezel.frame, screenFrame: screen.frame)
+        if var g = holoGeometry {
+            g.screenFrame = screen.frame
+            holo.layout(bounds: view.bounds, g)
+        }
     }
 
     // MARK: Navigation

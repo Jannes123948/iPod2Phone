@@ -34,7 +34,7 @@ enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
                                "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary", "lightCase", "lightScreen", "lightWheel",
-                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation"]
+                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "holoSource"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -59,7 +59,8 @@ enum Settings {
             "deviceStyle": DeviceStyle.classic.rawValue,
             "holoBackground": HoloBackground.black.rawValue,
             "holoBeam": HoloBeam.cyan.rawValue,
-            "holoAnimation": true
+            "holoAnimation": true,
+            "holoSource": HoloSource.box.rawValue
         ])
     }
 
@@ -142,6 +143,11 @@ enum Settings {
     static var holoBackground: HoloBackground {
         get { return value("holoBackground", HoloBackground.black) }
         set { defaults.set(newValue.rawValue, forKey: "holoBackground") }
+    }
+
+    static var holoSource: HoloSource {
+        get { return value("holoSource", HoloSource.box) }
+        set { defaults.set(newValue.rawValue, forKey: "holoSource") }
     }
 
     static var holoBeam: HoloBeam {

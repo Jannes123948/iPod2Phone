@@ -26,8 +26,9 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
   Spulen, Lautstärke, Liedtext (aus der Datei oder aus dem Internet über [LRCLIB](https://lrclib.net), wenn vorhanden
   mitlaufend mit hervorgehobener Zeile; abschaltbar unter Verhalten)
 - **Extras**: Uhr, Stoppuhr (mit Runden), Spiel „Blöcke“ (Ball und Schläger, Rad steuert)
-- **Stil „Holo“**: unten ein iPod ohne Display, der Bildschirm schwebt als Projektion darüber (Lichtkegel, Leuchten,
-  Zeilenraster); Hintergrund- und Strahlfarbe wählbar, Animation abschaltbar
+- **Stil „Holo“**: eine kleine Projektor-Box (oder ohne Box direkt unten aus dem iPhone) projiziert Click Wheel und
+  Bildschirm als Hologramm nach oben (Lichtkegel, Leuchten, Zeilenraster); Hintergrund- und Strahlfarbe wählbar,
+  Animation abschaltbar
 - Einstellungen: Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung (Stil, Farben, Gehäuse, Lichteffekt beim
   Bewegen des iPhones, Kantenglättung, Bildschirm hell/dunkel, Akku in der Statusleiste, Alben als Cover Flow/Liste),
   Sprache (Deutsch/Englisch)

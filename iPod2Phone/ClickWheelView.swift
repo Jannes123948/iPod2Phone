@@ -11,6 +11,13 @@ final class ClickWheelView: UIView {
     var onHoldEnded: ((Button) -> Void)?
 
     var theme: Theme = .silver { didSet { applyTheme() } }
+    /// Stil "Holo": Rad als leuchtende, durchscheinende Projektion in dieser Farbe (nil = normales Rad).
+    var hologram: UIColor? {
+        didSet {
+            applyTheme()
+            setNeedsLayout()
+        }
+    }
 
     private let ring = CAShapeLayer()
     /// Lichtreflex und Schatten auf dem Rad (wandern mit der Neigung).
@@ -86,12 +93,34 @@ final class ClickWheelView: UIView {
     private var mid: CGPoint { return CGPoint(x: bounds.midX, y: bounds.midY) }
 
     private func applyTheme() {
-        ring.fillColor = theme.wheel.cgColor
-        ring.shadowOpacity = theme.wheelShadowOpacity
-        centerButton.colors = [theme.centerTop.cgColor, theme.centerBottom.cgColor]
-        centerRim.strokeColor = theme.centerRim.cgColor
-        menuLabel.textColor = theme.wheelLabel
-        [nextIcon, prevIcon, playIcon].forEach { $0.fillColor = theme.wheelLabel.cgColor }
+        if let c = hologram {
+            let label = c.adjusted(0.25)
+            ring.fillColor = c.withAlphaComponent(0.12).cgColor
+            ring.strokeColor = c.withAlphaComponent(0.85).cgColor
+            ring.lineWidth = 1.5
+            ring.shadowColor = c.cgColor
+            ring.shadowOpacity = 0.8
+            ring.shadowRadius = 12
+            ring.shadowOffset = .zero
+            centerButton.colors = [c.withAlphaComponent(0.22).cgColor, c.withAlphaComponent(0.08).cgColor]
+            centerRim.strokeColor = c.withAlphaComponent(0.85).cgColor
+            centerRim.lineWidth = 1.5
+            menuLabel.textColor = label
+            [nextIcon, prevIcon, playIcon].forEach { $0.fillColor = label.cgColor }
+        } else {
+            ring.fillColor = theme.wheel.cgColor
+            ring.strokeColor = nil
+            ring.lineWidth = 0
+            ring.shadowColor = UIColor.black.cgColor
+            ring.shadowOpacity = theme.wheelShadowOpacity
+            ring.shadowRadius = 6
+            ring.shadowOffset = CGSize(width: 0, height: 2)
+            centerButton.colors = [theme.centerTop.cgColor, theme.centerBottom.cgColor]
+            centerRim.strokeColor = theme.centerRim.cgColor
+            centerRim.lineWidth = 1
+            menuLabel.textColor = theme.wheelLabel
+            [nextIcon, prevIcon, playIcon].forEach { $0.fillColor = theme.wheelLabel.cgColor }
+        }
         applyLight()
     }
 
@@ -136,7 +165,14 @@ final class ClickWheelView: UIView {
         let ringRect = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
         ring.frame = bounds
         ring.path = UIBezierPath(ovalIn: ringRect).cgPath
-        ring.shadowPath = ring.path
+        if hologram != nil {
+            // Nur der Rand leuchtet – ein voller Schatten schiene durch die durchsichtige Fläche.
+            let band = UIBezierPath(ovalIn: ringRect)
+            band.append(UIBezierPath(ovalIn: ringRect.insetBy(dx: 3, dy: 3)).reversing())
+            ring.shadowPath = band.cgPath
+        } else {
+            ring.shadowPath = ring.path
+        }
         for (g, m) in [(glow, glowMask), (shade, shadeMask)] {
             g.frame = bounds
             m.frame = bounds

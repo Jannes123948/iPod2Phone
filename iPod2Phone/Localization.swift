@@ -171,6 +171,9 @@ private let englishStrings: [String: String] = [
     "Holo-Hintergrund": "Holo Background",
     "Holo-Strahl": "Holo Beam",
     "Holo-Animation": "Holo Animation",
+    "Holo-Quelle": "Holo Source",
+    "Projektor-Box": "Projector Box",
+    "iPhone (unten)": "iPhone (bottom)",
     "Matt": "Matte",
     "Glänzend": "Glossy",
 
