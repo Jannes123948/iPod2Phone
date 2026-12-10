@@ -15,7 +15,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
     private let content = UIView()
     private let wheel = ClickWheelView()
     private let slideshow = ArtworkSlideshowView()
-    /// Stil "Holo": Projektor-Box bzw. Strahl aus dem iPhone, Lichtkegel, Leuchten und Raster.
+    /// Stil "Holo": iPod als durchsichtiges 2D-Hologramm (Umriss, Leuchten, Raster).
     private let holo = HoloStage()
     let volume = VolumeController()
 
@@ -227,15 +227,15 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         body.locations = theme.bodyLocations
         CATransaction.commit()
         if Settings.deviceStyle == .holo {
-            // Projizierter Bildschirm: leuchtender Rahmen in der Strahlfarbe statt Gehäuse.
+            // Hologramm: Bildschirmrahmen leuchtet in der Holo-Farbe, Gehäuse zeichnet `HoloStage`.
             let c = Settings.holoBeam.color
             view.backgroundColor = Settings.holoBackground.color
-            bezel.backgroundColor = c.withAlphaComponent(0.22)
+            bezel.backgroundColor = c.withAlphaComponent(0.18)
             bezel.layer.borderColor = c.withAlphaComponent(0.8).cgColor
             bezel.layer.borderWidth = 1
             bezel.layer.shadowColor = c.cgColor
-            bezel.layer.shadowOpacity = 0.75
-            bezel.layer.shadowRadius = 16
+            bezel.layer.shadowOpacity = 0.6
+            bezel.layer.shadowRadius = 10
             bezel.layer.shadowOffset = .zero
         } else {
             view.backgroundColor = theme.bodyColors.last
@@ -244,8 +244,8 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             bezel.layer.shadowOpacity = 0
         }
         let holoStyle = Settings.deviceStyle == .holo
-        // Ohne Box gibt es kein Gehäuse, mit Box ist das Gehäuse die Vorderseite der Box.
-        body.isHidden = holoStyle && Settings.holoSource == .phone
+        // Holo: kein echtes Gehäuse, nur der leuchtende Umriss.
+        body.isHidden = holoStyle
         wheel.hologram = holoStyle ? Settings.holoBeam.color : nil
         holo.apply(active: holoStyle)
         view.setNeedsLayout()
@@ -255,6 +255,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         stack.forEach { $0.applyPalette() }
         updateMotion()
         updateLight()
+        Settings.applyKeepScreenOn()   // auch nach "Einstellungen zurücksetzen"
     }
 
     // MARK: Lichteffekt
@@ -341,61 +342,40 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         super.viewDidLayoutSubviews()
         let W = view.bounds.width, H = view.bounds.height
         let safe = view.safeAreaInsets
-        let sideMargin = round(W * 0.043)
-        let top = safe.top > 20 ? safe.top : 20
-        let bottom = max(safe.bottom, 10)
-        let available = H - top - bottom
-        let bezelW = W - 2 * sideMargin
         let holoStyle = Settings.deviceStyle == .holo
-        var base = view.bounds
-        let border: CGFloat
-        var holoGeometry: HoloGeometry?
-
+        // Klassisch füllt das Gehäuse den ganzen Bildschirm. Holo: derselbe iPod (gleiche Aufteilung),
+        // aber als freistehender Umriss mit etwas Rand rundherum.
+        let device: CGRect
+        let sideMargin: CGFloat
+        let top: CGFloat
+        let bottom: CGFloat
         if holoStyle {
-            // Unten die Projektor-Box (oder nur die Unterkante des iPhones, etwa beim Home-Button);
-            // von dort gehen Strahlen nach oben zum projizierten Rad und zum Bildschirm.
-            let boxSource = Settings.holoSource == .box
-            let emitter: CGPoint
-            let emitterW: CGFloat
-            var boxFront: CGRect?
-            var boxTopH: CGFloat = 0
-            if boxSource {
-                let boxW = round(W * 0.46), boxH = round(W * 0.10)
-                boxTopH = round(boxH * 0.45)
-                let front = CGRect(x: round((W - boxW) / 2), y: H - bottom - boxH, width: boxW, height: boxH)
-                boxFront = front
-                base = front
-                emitter = CGPoint(x: front.midX, y: front.minY - round(boxTopH / 2))
-                emitterW = round(boxW * 0.34)
-            } else {
-                emitter = CGPoint(x: W / 2, y: H - 1)
-                emitterW = round(W * 0.2)
-            }
-            let d = round(min(W * 0.58, H * 0.28))
-            let sourceTop = boxFront.map { $0.minY - boxTopH } ?? (H - bottom - 6)
-            let wheelGap = max(30, round(H * 0.05))
-            let wheelY = sourceTop - wheelGap - d
-            wheel.frame = CGRect(x: round((W - d) / 2), y: wheelY, width: d, height: d)
-            let room = wheelY - max(14, round(H * 0.025)) - top
-            let bezelH = round(min(bezelW * 1.14, room))
-            bezel.frame = CGRect(x: sideMargin, y: top + round((room - bezelH) * 0.4), width: bezelW, height: bezelH)
-            border = 4
-            holoGeometry = HoloGeometry(emitter: emitter, emitterWidth: emitterW, boxFront: boxFront,
-                                        boxTopHeight: boxTopH, wheelFrame: wheel.frame, bezelFrame: bezel.frame,
-                                        screenFrame: .zero)
+            let m = round(W * 0.055)
+            let caseTop = max(safe.top, 20) + 6
+            let caseBottom = H - max(safe.bottom, 10) - 6
+            device = CGRect(x: m, y: caseTop, width: W - 2 * m, height: caseBottom - caseTop)
+            sideMargin = round(device.width * 0.055)
+            top = device.minY + sideMargin
+            bottom = H - device.maxY + sideMargin * 0.6
         } else {
-            let bezelH = round(min(bezelW * 1.14, available * 0.53))
-            bezel.frame = CGRect(x: sideMargin, y: top, width: bezelW, height: bezelH)
-            border = 5
+            device = view.bounds
+            sideMargin = round(W * 0.043)
+            top = safe.top > 20 ? safe.top : 20
+            bottom = max(safe.bottom, 10)
         }
+        let available = H - top - bottom
+        let bezelW = device.width - 2 * sideMargin
+        let bezelH = round(min(bezelW * 1.14, available * 0.53))
+        bezel.frame = CGRect(x: device.minX + sideMargin, y: top, width: bezelW, height: bezelH)
+        let border: CGFloat = holoStyle ? 4 : 5
+        let caseRadius = holoStyle ? round(device.width * 0.1) : 0
 
-        let radius: CGFloat = holoStyle ? 6 : 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for layer in [body, shine, shade] {
-            layer.frame = base
-            layer.cornerRadius = radius
-            layer.masksToBounds = radius > 0
+            layer.frame = device
+            layer.cornerRadius = caseRadius
+            layer.masksToBounds = caseRadius > 0
         }
         CATransaction.commit()
         bezel.layer.shadowPath = UIBezierPath(roundedRect: bezel.bounds, cornerRadius: bezel.layer.cornerRadius).cgPath
@@ -412,15 +392,12 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             stack.last?.frame = content.bounds
         }
 
-        if !holoStyle {
-            let wheelTop = bezel.frame.maxY
-            let wheelAreaH = H - bottom - wheelTop
-            let d = round(min(W * 0.70, wheelAreaH * 0.86))
-            wheel.frame = CGRect(x: (W - d) / 2, y: wheelTop + (wheelAreaH - d) / 2, width: d, height: d)
-        }
-        if var g = holoGeometry {
-            g.screenFrame = screen.frame
-            holo.layout(bounds: view.bounds, g)
+        let wheelTop = bezel.frame.maxY
+        let wheelAreaH = H - bottom - wheelTop
+        let d = round(min(device.width * 0.70, wheelAreaH * 0.86))
+        wheel.frame = CGRect(x: round(device.midX - d / 2), y: round(wheelTop + (wheelAreaH - d) / 2), width: d, height: d)
+        if holoStyle {
+            holo.layout(bounds: view.bounds, device: device, radius: caseRadius)
         }
     }
 
@@ -557,6 +534,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
     }
 
     @objc private func appBecameActive() {
+        Settings.applyKeepScreenOn()
         updateMotion()
         holo.updateAnimations()
         statusBar.updatePlaybackState()

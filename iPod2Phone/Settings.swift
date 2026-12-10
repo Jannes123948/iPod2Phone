@@ -34,7 +34,7 @@ enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
                                "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary", "lightCase", "lightScreen", "lightWheel",
-                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "holoSource"]
+                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "keepScreenOn"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -56,11 +56,11 @@ enum Settings {
             "lightScreen": true,
             "lightWheel": true,
             "onlineLyrics": true,
+            "keepScreenOn": false,
             "deviceStyle": DeviceStyle.classic.rawValue,
             "holoBackground": HoloBackground.black.rawValue,
             "holoBeam": HoloBeam.cyan.rawValue,
-            "holoAnimation": true,
-            "holoSource": HoloSource.box.rawValue
+            "holoAnimation": true
         ])
     }
 
@@ -134,7 +134,20 @@ enum Settings {
         set { defaults.set(newValue, forKey: "onlineLyrics") }
     }
 
-    /// Klassisch oder "iPod Holo" (Bildschirm als Projektion über einem iPod ohne Display).
+    /// Bildschirm bleibt an (keine automatische Sperre), solange die App offen ist.
+    static var keepScreenOn: Bool {
+        get { return bool("keepScreenOn") }
+        set {
+            defaults.set(newValue, forKey: "keepScreenOn")
+            applyKeepScreenOn()
+        }
+    }
+
+    static func applyKeepScreenOn() {
+        UIApplication.shared.isIdleTimerDisabled = keepScreenOn
+    }
+
+    /// Klassisch oder "Holo" (derselbe iPod als durchsichtiges 2D-Hologramm).
     static var deviceStyle: DeviceStyle {
         get { return value("deviceStyle", DeviceStyle.classic) }
         set { defaults.set(newValue.rawValue, forKey: "deviceStyle") }
@@ -143,11 +156,6 @@ enum Settings {
     static var holoBackground: HoloBackground {
         get { return value("holoBackground", HoloBackground.black) }
         set { defaults.set(newValue.rawValue, forKey: "holoBackground") }
-    }
-
-    static var holoSource: HoloSource {
-        get { return value("holoSource", HoloSource.box) }
-        set { defaults.set(newValue.rawValue, forKey: "holoSource") }
     }
 
     static var holoBeam: HoloBeam {

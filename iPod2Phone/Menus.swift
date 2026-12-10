@@ -23,6 +23,7 @@ enum Menus {
                 MenuItem(L("Interpreten")).onSelect { $0.push(artists()) },
                 MenuItem(L("Alben")).onSelect { $0.push(albums()) },
                 MenuItem(L("Titel")).onSelect { $0.push(songs(title: L("Titel")) { Library.songs() }) },
+                MenuItem(L("Zuletzt hinzugefügt")).onSelect { $0.push(recentlyAdded()) },
                 MenuItem(L("Genres")).onSelect { $0.push(genres()) },
                 MenuItem(L("Podcasts")).onSelect { $0.push(podcasts()) },
                 MenuItem(L("Hörbücher")).onSelect { $0.push(audiobooks()) },
@@ -111,6 +112,33 @@ enum Menus {
             .withIcon(Icons.settingsIcon(icon))
             .asPinned()
             .onSelect { $0.push(songs(title: name, sortable: false, load)) }
+    }
+
+    /// Zuletzt hinzugefügt: neueste Alben/Singles zuerst, rechts das Datum, an dem sie in die Mediathek kamen.
+    static func recentlyAdded() -> MenuScreen {
+        let screen = MenuScreen(title: L("Zuletzt hinzugefügt"), thumbnails: true, sortable: false) {
+            let groups = Library.recentlyAddedGroups()
+            guard !groups.isEmpty else { return [] }
+            var items = [MenuItem(L("Alle Titel")).withIcon(Icons.noteImage).asPinned()
+                .onSelect { $0.push(songs(title: L("Zuletzt hinzugefügt"), sortable: false) { Library.recentlyAdded(limit: 300) }) }
+                .onHold { $0.push(actions(title: L("Zuletzt hinzugefügt")) { Library.recentlyAdded(limit: 300) }) }]
+            items += groups.map { (g: Library.AddedGroup) -> MenuItem in
+                let first = g.items.first
+                let name = first?.albumTitle.flatMap { $0.isEmpty ? nil : $0 } ?? first?.title ?? L("Unbekanntes Album")
+                let artist = first?.albumArtist ?? first?.artist
+                let date = Library.addedText(g.date)
+                let subtitle = [artist, date].compactMap { $0 }.joined(separator: " · ")
+                return MenuItem(name)
+                    .withSubtitle(subtitle)
+                    .withArtwork(first)
+                    .withDetail { Library.titleCount(g.items.count) }
+                    .onSelect { $0.push(songs(title: name, sortable: false) { g.items }) }
+                    .onHold { $0.push(actions(title: name) { g.items }) }
+            }
+            return items
+        }
+        screen.reloadsOnAppear = true
+        return screen
     }
 
     static func artists() -> MenuScreen {
@@ -342,6 +370,8 @@ enum Menus {
                 MenuItem(L("Vibration")).withAccessory(.toggle({ Settings.haptics })).onSelect { _ in Settings.haptics.toggle() },
                 MenuItem(L("Liedtext aus dem Internet")).withAccessory(.toggle({ Settings.onlineLyrics }))
                     .onSelect { _ in Settings.onlineLyrics.toggle() },
+                MenuItem(L("Bildschirm anlassen")).withAccessory(.toggle({ Settings.keepScreenOn }))
+                    .onSelect { _ in Settings.keepScreenOn.toggle() },
                 MenuItem(L("Tastensperre")).withDetail { L("MENU halten") }.withAccessory(.none).onSelect { $0.toggleLock() }
             ]
         }
@@ -358,21 +388,16 @@ enum Menus {
             ]
             if Settings.deviceStyle == .holo {
                 items += [
-                    MenuItem(L("Holo-Quelle"))
-                        .withIcon(Icons.settingsIcon(Icons.device))
-                        .withDetail { Settings.holoSource.name }
-                        .onSelect { $0.push(choice(title: L("Holo-Quelle"), options: HoloSource.allCases, name: { $0.name },
-                                                   get: { Settings.holoSource }, set: { Settings.holoSource = $0 })) },
                     MenuItem(L("Holo-Hintergrund"))
                         .withIcon(Icons.settingsIcon(Icons.palette))
                         .withDetail { Settings.holoBackground.name }
                         .onSelect { $0.push(choice(title: L("Holo-Hintergrund"), options: HoloBackground.allCases,
                                                    name: { $0.name },
                                                    get: { Settings.holoBackground }, set: { Settings.holoBackground = $0 })) },
-                    MenuItem(L("Holo-Strahl"))
+                    MenuItem(L("Holo-Farbe"))
                         .withIcon(Icons.settingsIcon(Icons.sun))
                         .withDetail { Settings.holoBeam.name }
-                        .onSelect { $0.push(choice(title: L("Holo-Strahl"), options: HoloBeam.allCases, name: { $0.name },
+                        .onSelect { $0.push(choice(title: L("Holo-Farbe"), options: HoloBeam.allCases, name: { $0.name },
                                                    get: { Settings.holoBeam }, set: { Settings.holoBeam = $0 })) },
                     MenuItem(L("Holo-Animation"))
                         .withIcon(Icons.settingsIcon(Icons.sun))

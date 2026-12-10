@@ -155,3 +155,15 @@ final class ToolbarView: UIView {
         }
     }
 }
+
+extension CADisplayLink {
+    /// Volle Bildrate: bis 120 Hz auf ProMotion-iPhones (braucht `CADisableMinimumFrameDurationOnPhone` in der Info.plist).
+    func preferMaxFrameRate() {
+        if #available(iOS 15.0, *) {
+            let fps = Float(max(60, UIScreen.main.maximumFramesPerSecond))
+            preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: fps, preferred: fps)
+        } else {
+            preferredFramesPerSecond = 0
+        }
+    }
+}

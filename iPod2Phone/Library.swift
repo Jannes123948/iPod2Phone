@@ -85,6 +85,48 @@ enum Library {
         return Array(songs().sorted { $0.dateAdded > $1.dateAdded }.prefix(limit))
     }
 
+    /// Zuletzt hinzugefügte Titel, nach Album gruppiert (neueste Gruppe zuerst, Titel in Album-Reihenfolge).
+    struct AddedGroup {
+        let date: Date
+        let items: [MPMediaItem]
+    }
+
+    static func recentlyAddedGroups(limit: Int = 300) -> [AddedGroup] {
+        var order: [MPMediaEntityPersistentID] = []
+        var byAlbum: [MPMediaEntityPersistentID: [MPMediaItem]] = [:]
+        for item in recentlyAdded(limit: limit) {
+            // Titel ohne Album einzeln führen.
+            let key = item.albumPersistentID != 0 ? item.albumPersistentID : item.persistentID
+            if byAlbum[key] == nil { order.append(key) }
+            byAlbum[key, default: []].append(item)
+        }
+        return order.compactMap { key -> AddedGroup? in
+            guard let list = byAlbum[key], let newest = list.first else { return nil }
+            let sorted = list.sorted { (a: MPMediaItem, b: MPMediaItem) -> Bool in
+                if a.discNumber != b.discNumber { return a.discNumber < b.discNumber }
+                return a.albumTrackNumber < b.albumTrackNumber
+            }
+            return AddedGroup(date: newest.dateAdded, items: sorted)
+        }
+    }
+
+    /// "Heute", "Gestern", "Vor 3 Tagen" bzw. Datum.
+    static func addedText(_ date: Date) -> String {
+        let en = Language.effective == .en
+        let cal = Calendar.current
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: Date())).day ?? 0
+        switch days {
+        case ...0: return en ? "Today" : "Heute"
+        case 1: return en ? "Yesterday" : "Gestern"
+        case 2...6: return en ? "\(days) days ago" : "Vor \(days) Tagen"
+        default:
+            let f = DateFormatter()
+            f.locale = Locale(identifier: en ? "en_US" : "de_DE")
+            f.setLocalizedDateFormatFromTemplate(cal.isDate(date, equalTo: Date(), toGranularity: .year) ? "d MMM" : "d MMM yyyy")
+            return f.string(from: date)
+        }
+    }
+
     static func mostPlayed(limit: Int = 25) -> [MPMediaItem] {
         return Array(songs().filter { $0.playCount > 0 }.sorted { $0.playCount > $1.playCount }.prefix(limit))
     }
@@ -133,6 +175,16 @@ enum ArtworkCache {
         c.totalCostLimit = 40 * 1024 * 1024
         return c
     }()
+
+    /// Nur aus dem Cache (für den Main-Thread, z. B. beim Scrollen durch Listen).
+    static func cached(for item: MPMediaItem?, size: CGFloat) -> UIImage? {
+        guard let item = item else { return nil }
+        let id = item.albumPersistentID != 0 ? item.albumPersistentID : item.persistentID
+        return cache.object(forKey: "\(id)-\(Int(size))" as NSString)
+    }
+
+    /// Hintergrund-Warteschlange für Listen-Cover (Laden + Verkleinern blockiert sonst das Scrollen).
+    static let listQueue = DispatchQueue(label: "ipod2phone.list.artwork", qos: .userInitiated)
 
     /// `size` = gewünschte Kantenlänge in Pixeln.
     static func image(for item: MPMediaItem?, size: CGFloat) -> UIImage? {

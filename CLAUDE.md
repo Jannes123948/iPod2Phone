@@ -69,7 +69,7 @@ python tools/gen_pbxproj.py .
 | `Localization.swift` | `Language` (Auto/Deutsch/English), `L("deutscher Text")` → Englisch aus Tabelle (deutscher Text = Schlüssel; neue Texte dort eintragen) |
 | `Playlists.swift` | Eigene Wiedergabelisten `CustomPlaylists` (UserDefaults `customPlaylists`, Persistent-IDs, „On-The-Go“ immer vorhanden) + `Menus.actions` (Optionen beim Mitte-Halten), `addToPlaylist`, `playlistOptions` |
 | `Lyrics.swift` | `LyricsService`: Liedtext aus Mediathek → Cache-Ordner `Caches/Lyrics/<id>.json` → LRCLIB (`lrclib.net/api/get`, dann `/api/search`, Dauer ±3 s, mitlaufend bevorzugt); `Lyrics.lines` parst LRC |
-| `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `HoloSource` (Box/iPhone), `HoloBackground` (8), `HoloBeam` (8, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Lichtkegel, Sender, Leuchten, Raster, Abtastlinie, Schweben/Flackern) |
+| `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `HoloBackground` (8), `HoloBeam` (8 = „Holo-Farbe“, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Halo, Gehäuse-Umriss mit Glaskante, Raster + Abtastlinie über dem ganzen iPod, gemeinsames Schweben/Flackern) |
 | `Extras.swift` | `ClockScreen`, `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
 
 Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.onHold` (+ langes Antippen) → `Menus.queueNext` /
@@ -77,7 +77,7 @@ Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.
 `showToast(_:)`; `rebuild(path:)` baut die Navigation neu (Sprachwechsel, Zurücksetzen); Buchstaben-Schnellsprung in sortierbaren
 `MenuScreen`s (>40 Einträge, schnelles Drehen); `MotionLight` (CoreMotion) in `Theme.swift` für den Lichteffekt.
 
-Einstellungen → **Darstellung**: Stil (Klassisch/Holo; bei Holo zusätzlich Holo-Hintergrund, Holo-Strahl, Holo-Animation), Gerätefarbe, Radfarbe, Systemfarbe, Gehäuse, Bildschirm (Auto/Hell/Dunkel), Alben anzeigen als. Änderungen rufen `host.applyTheme()` auf und sind sofort sichtbar.
+Einstellungen → **Darstellung**: Stil (Klassisch/Holo; bei Holo zusätzlich Holo-Hintergrund, Holo-Farbe, Holo-Animation), Gerätefarbe, Radfarbe, Systemfarbe, Gehäuse, Bildschirm (Auto/Hell/Dunkel), Alben anzeigen als. Änderungen rufen `host.applyTheme()` auf und sind sofort sichtbar.
 
 ## Haptik / Vibration (`Feedback` in `Settings.swift`)
 
@@ -115,16 +115,22 @@ Modell per `uname` (`iPhoneX,Y`):
   `LyricsService` lädt aus dem Internet (LRCLIB, ohne Konto, `Settings.onlineLyrics`, Verhalten → „Liedtext aus dem Internet“).
   Geladen wird erst beim Öffnen der Liedtext-Seite. Mitlaufender Text: aktuelle Zeile fett + automatisch zur Mitte gescrollt
   (Timer 0,25 s), nach Drehen/Wischen 4 s Pause. „Cache leeren“ löscht auch die gespeicherten Texte.
-- Holo-Stil (`Settings.deviceStyle == .holo`, seit 0.0.6.2): unten Projektor-Box (`body`/`shine`/`shade` = Vorderseite,
-  `HoloStage` zeichnet Oberseite, Linse, Lämpchen) oder `holoSource == .phone` (kein Gehäuse, Strahl aus der Unterkante).
-  Zwei Lichtkegel (zum Rad, zum Bildschirm) über `HoloGeometry`; Rad als Hologramm (`ClickWheelView.hologram`,
-  Leuchten nur am Rand per Ring-`shadowPath`). Rahmen leuchtet (Schatten mit `shadowPath`!).
+- Holo-Stil (`Settings.deviceStyle == .holo`, nach 0.0.6.2 neu gestaltet): derselbe iPod wie Klassisch, flach in 2D und durchsichtig.
+  Layout wie Klassisch, aber innerhalb von `device` (freistehendes Gehäuse mit Rand, Eckenradius 10 % der Breite);
+  `body`/`shine`/`shade` ausgeblendet, `HoloStage.layout(bounds:device:radius:)` zeichnet Umriss (Leuchten nur am Rand
+  per Band-`shadowPath`) + Überlagerung über den ganzen iPod. Rad als Hologramm (`ClickWheelView.hologram`).
+  Rahmen leuchtet (Schatten mit `shadowPath`!). Projektor-Box/Lichtkegel/Holo-Quelle (0.0.6.2) wurden entfernt.
   Bildschirm bleibt deckend (kein `alpha` < 1 → sonst Offscreen-Rendering, Cover Flow ruckelt). Animationen nur mit
   `holoAnimation` und ohne „Bewegung reduzieren“, werden in `appBecameActive` neu gestartet.
 - `ArtworkCache`: Bilder werden auf die angefragte Pixelgröße verkleinert (`downscaled`), Cache 40 MB, Leeren bei Speicherwarnung –
   `MPMediaItemArtwork.image(at:)` liefert sonst oft das Original (vermutete Absturzursache: Speichermangel).
 - Click Wheel: Drehen zählt nur auf dem Ring (> 1,05 × Mittelradius) und nur tangential (radial/gerades Wischen wird ignoriert), max. 2 Schritte pro Bewegung; Tastendruck nur bei < 12 pt Weg und < 0,45 s.
 - Lichteffekt-Untermenü: `Settings.lightCase` / `lightScreen` / `lightWheel` (3D je Teil) + `motionLight` (Bewegungssensor; aus = Ruhelage).
+- Hauptmenü „Zuletzt hinzugefügt“ (`Menus.recentlyAdded`, `Library.recentlyAddedGroups` nach Album gruppiert,
+  `Library.addedText` = Heute/Gestern/Vor N Tagen/Datum). Verhalten → „Bildschirm anlassen“ (`Settings.keepScreenOn` →
+  `isIdleTimerDisabled`, angewendet in `applyTheme` und `appBecameActive`).
+- Performance: Listen-Cover laden im Hintergrund (`ArtworkCache.cached` / `listQueue`, Token je Zelle), `MenuCell.setCurrent`
+  ändert nur Farben; `CADisableMinimumFrameDurationOnPhone` + `CADisplayLink.preferMaxFrameRate()` (bis 120 Hz).
 - Statusleiste: Lade-Blitz, `Settings.batteryStyle` (Symbol / Symbol + Prozent / Prozent / Aus); `Settings.edgeSmoothing`
   (`allowsEdgeAntialiasing` auf gekippten Covern).
 

@@ -457,6 +457,7 @@ final class BlocksGameScreen: ScreenView {
         stopLink()
         lastTime = 0
         let l = CADisplayLink(target: self, selector: #selector(step(_:)))
+        l.preferMaxFrameRate()
         l.add(to: .main, forMode: .common)
         link = l
     }

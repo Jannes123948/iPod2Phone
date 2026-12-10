@@ -246,6 +246,7 @@ final class CoverFlowScreen: ScreenView {
         guard link == nil else { return }
         lastFrame = 0
         let l = CADisplayLink(target: self, selector: #selector(scrollStep(_:)))
+        l.preferMaxFrameRate()
         l.add(to: .main, forMode: .common)
         link = l
     }

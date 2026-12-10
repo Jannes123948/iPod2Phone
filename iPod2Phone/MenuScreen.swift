@@ -339,6 +339,10 @@ final class MenuCell: UITableViewCell {
     private var stripe = false
     private var item = MenuItem("")
     private var slot: Slot = .none
+    /// Zählt Neubelegungen: ein im Hintergrund geladenes Cover landet nur in der Zelle, für die es geladen wurde.
+    private var artToken = 0
+    /// Schriften nur bei geänderter Zeilenhöhe neu setzen.
+    private var fontKey: (CGFloat, Bool) = (0, false)
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -374,16 +378,25 @@ final class MenuCell: UITableViewCell {
         subLabel.text = item.subtitle
         detail.text = item.detail?()
 
+        artToken += 1
         switch slot {
         case .artwork:
-            if let img = ArtworkCache.image(for: item.artworkItem, size: 150) {
-                thumb.image = img
-                thumb.contentMode = .scaleAspectFill
-                thumb.tag = 1
+            if let img = ArtworkCache.cached(for: item.artworkItem, size: MenuCell.artSize) {
+                showArtwork(img)
             } else {
-                thumb.image = Icons.noteImage
-                thumb.contentMode = .center
-                thumb.tag = 0
+                showArtwork(nil)
+                // Laden + Verkleinern im Hintergrund – sonst stockt schnelles Scrollen bei jeder neuen Zeile.
+                if let art = item.artworkItem, art.artwork != nil {
+                    let token = artToken
+                    ArtworkCache.listQueue.async { [weak self] in
+                        let img = ArtworkCache.image(for: art, size: MenuCell.artSize)
+                        DispatchQueue.main.async {
+                            guard let self = self, self.artToken == token, let img = img else { return }
+                            self.showArtwork(img)
+                            self.apply()
+                        }
+                    }
+                }
             }
         case .icon:
             thumb.image = item.icon
@@ -415,10 +428,19 @@ final class MenuCell: UITableViewCell {
         setNeedsLayout()
     }
 
+    private static let artSize: CGFloat = 150
+
+    private func showArtwork(_ img: UIImage?) {
+        thumb.image = img ?? Icons.noteImage
+        thumb.contentMode = img == nil ? .center : .scaleAspectFill
+        thumb.tag = img == nil ? 0 : 1
+    }
+
+    /// Nur Farben ändern sich (kein neues Layout) – wird bei jedem Rad-Schritt für die sichtbaren Zeilen gerufen.
     func setCurrent(_ c: Bool) {
+        guard c != current else { return }
         current = c
         apply()
-        setNeedsLayout()
     }
 
     private func apply() {
@@ -470,9 +492,12 @@ final class MenuCell: UITableViewCell {
 
         let fontSize = round(h * 0.38)
         let hasSub = item.subtitle != nil
-        label.font = UIFont.systemFont(ofSize: hasSub ? round(fontSize * 0.92) : fontSize, weight: .medium)
-        subLabel.font = UIFont.systemFont(ofSize: round(fontSize * 0.72), weight: .regular)
-        detail.font = UIFont.systemFont(ofSize: round(fontSize * 0.78), weight: .regular)
+        if fontKey != (h, hasSub) {
+            fontKey = (h, hasSub)
+            label.font = UIFont.systemFont(ofSize: hasSub ? round(fontSize * 0.92) : fontSize, weight: .medium)
+            subLabel.font = UIFont.systemFont(ofSize: round(fontSize * 0.72), weight: .regular)
+            detail.font = UIFont.systemFont(ofSize: round(fontSize * 0.78), weight: .regular)
+        }
 
         let pad = round(h * 0.3)
         var right = b.width - pad

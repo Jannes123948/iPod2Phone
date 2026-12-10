@@ -76,6 +76,7 @@ private let englishStrings: [String: String] = [
     "Kein Liedtext verfügbar.": "No lyrics available.",
     "Liedtext wird geladen…": "Loading lyrics…",
     "Liedtext aus dem Internet": "Online Lyrics",
+    "Bildschirm anlassen": "Keep Screen On",
     "Instrumental": "Instrumental",
     "Keine Internetverbindung – Liedtext konnte nicht geladen werden.": "No internet connection – couldn't load lyrics.",
     "Einstellungen → Verhalten → Liedtext aus dem Internet": "Settings → Behavior → Online Lyrics",
@@ -169,11 +170,8 @@ private let englishStrings: [String: String] = [
     // Holo
     "Stil": "Style",
     "Holo-Hintergrund": "Holo Background",
-    "Holo-Strahl": "Holo Beam",
+    "Holo-Farbe": "Holo Color",
     "Holo-Animation": "Holo Animation",
-    "Holo-Quelle": "Holo Source",
-    "Projektor-Box": "Projector Box",
-    "iPhone (unten)": "iPhone (bottom)",
     "Matt": "Matte",
     "Glänzend": "Glossy",
 
