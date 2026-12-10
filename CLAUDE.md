@@ -74,6 +74,7 @@ python tools/gen_pbxproj.py .
 | `Lyrics.swift` | `LyricsService`: Liedtext aus Mediathek → Cache-Ordner `Caches/Lyrics/<id>.json` → LRCLIB (`lrclib.net/api/get`, dann `/api/search`, Dauer ±3 s, mitlaufend bevorzugt); `Lyrics.lines` parst LRC |
 | `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `DeviceModel` (iPod classic/iPod nano), `HoloBackground` (8), `HoloBeam` (8 = „Holo-Farbe“, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Halo, Gehäuse-Umriss mit Glaskante, Raster + Abtastlinie über dem ganzen iPod, gemeinsames Schweben/Flackern) |
 | `Radio.swift` | `RadioStation`/`RadioStations` (feste Sender NDR 1 Welle Nord Lübeck, Ostseewelle, NDR 90,3 + eigene in UserDefaults `radioStations`), `RadioPlayer` (AVPlayer, ICY-Titel über `AVPlayerItemMetadataOutput`, Kontrollzentrum + `MPRemoteCommandCenter`, Notification `.radioChanged`), `RadioScreen`, `Menus.radio()`, `askForStation` |
+| `PiRadio.swift` | Radio über Raspberry Pi + SDR-Stick via „SDR-Zentrale“ (Port 8090, `/api/digitalradio/sdr`: `status`/`stations` ohne Login, `enter`/`tune`/`scan`/`scancancel`/`leave` mit PIN-Cookie über `/api/login`); `PiRadio.hosts` Jannes-Pi 10.0.10.25 / Lars-Pi 10.0.0.20, PIN je Pi im Schlüsselbund; `Signal` (Balken + dB: DAB+ SNR, UKW Pilot); Menüs `dabRadio` (Suchlauf, Alle Sender, Kanäle – bestes Signal zuerst), `fmRadio`, `piSettings`; `PiScanScreen`; `SignalBarsView`. Stick wird nur zurückgegeben (`leave`), wenn die App ihn umgeschaltet hat |
 | `Nano.swift` | iPod nano 7G: `NanoHomeScreen` (runde Symbole, 2 Spalten, seitenweise), `NanoIconView`, `NanoHomeButton` (Drücken = Start, 1 s halten = Sperre, Holo-Variante) |
 | `Extras.swift` | `ClockScreen`, `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
 
@@ -141,6 +142,8 @@ Modell per `uname` (`iPhoneX,Y`):
 - Radio und Musik schließen sich aus (`Player.play/togglePlay` → `RadioPlayer.stop()`); bei aktivem Radio steuern ⏯/⏭/⏮
   das Radio (⏭/⏮ = Sender), `showNowPlaying()` zeigt dann `RadioScreen`. `NSAllowsArbitraryLoadsForMedia` für HTTP-Streams
   (z. B. später Raspberry Pi mit SDR-Stick als eigener Sender – noch offen).
+- Pis per SSH: Schlüssel `~/.ssh/ipod2phone_pi` (root@10.0.10.25 „JannesPI“, root@10.0.0.20 „urbackupraspi“, beide Pi 5 mit
+  SDR-Zentrale). Passwörter nirgends speichern. Auf den Pis laufen viele Dienste – nur lesend arbeiten, Stick nicht ungefragt umschalten.
 - Holo: Lichtkegel + 9 Strahlen von der Unterkante (`HoloStage` `beam`/`rays`/`source`), iPod dafür kleiner (Platz unten 8 % H).
 - Performance: Listen-Cover laden im Hintergrund (`ArtworkCache.cached` / `listQueue` mit `autoreleaseFrequency: .workItem`, `autoreleasepool` beim Verkleinern,
   `DispatchWorkItem` je Zelle wird beim Neubelegen abgebrochen – ohne das stürzte 0.0.7 nach ~1,5 min Scrollen ab), `MenuCell.setCurrent`
