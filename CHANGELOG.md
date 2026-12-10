@@ -2,6 +2,9 @@
 
 Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
 
+## 0.0.9.1
+- Neu: Analog-Uhr – Uhr-App zeigt Analog, Digital oder beides (Mitte drücken bzw. antippen wechselt)
+
 ## 0.0.9
 - Neu: Radio über den Raspberry Pi mit SDR-Stick – DAB+ und UKW mit Suchlauf, Sender nach Signal sortiert,
   DAB+-Kanäle (z. B. 9D)

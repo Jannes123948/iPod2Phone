@@ -25,7 +25,7 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 - **Wird wiedergegeben**: Cover mit Spiegelung, Titel/Interpret/Album, Bewertung (Sterne), „3 / 12“, Fortschritt,
   Spulen, Lautstärke, Liedtext (aus der Datei oder aus dem Internet über [LRCLIB](https://lrclib.net), wenn vorhanden
   mitlaufend mit hervorgehobener Zeile; abschaltbar unter Verhalten)
-- **Extras**: Uhr, Stoppuhr (mit Runden), Spiel „Blöcke“ (Ball und Schläger, Rad steuert)
+- **Extras**: Uhr (analog, digital oder beides), Stoppuhr (mit Runden), Spiel „Blöcke“ (Ball und Schläger, Rad steuert)
 - **Modell iPod classic oder iPod nano** (7. Generation: Touchscreen, Home-Taste, Startbildschirm mit Symbolen);
   beide auch im Stil „Holo“
 - **Radio**: NDR 1 Welle Nord (Lübeck), Ostseewelle, NDR 90,3 und eigene Sender per Stream-Adresse; laufender Titel aus
