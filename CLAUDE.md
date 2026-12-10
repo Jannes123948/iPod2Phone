@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -115,7 +115,7 @@ Modell per `uname` (`iPhoneX,Y`):
   `LyricsService` lädt aus dem Internet (LRCLIB, ohne Konto, `Settings.onlineLyrics`, Verhalten → „Liedtext aus dem Internet“).
   Geladen wird erst beim Öffnen der Liedtext-Seite. Mitlaufender Text: aktuelle Zeile fett + automatisch zur Mitte gescrollt
   (Timer 0,25 s), nach Drehen/Wischen 4 s Pause. „Cache leeren“ löscht auch die gespeicherten Texte.
-- Holo-Stil (`Settings.deviceStyle == .holo`, nach 0.0.6.2 neu gestaltet): derselbe iPod wie Klassisch, flach in 2D und durchsichtig.
+- Holo-Stil (`Settings.deviceStyle == .holo`, seit 0.0.7 neu): derselbe iPod wie Klassisch, flach in 2D und durchsichtig.
   Layout wie Klassisch, aber innerhalb von `device` (freistehendes Gehäuse mit Rand, Eckenradius 10 % der Breite);
   `body`/`shine`/`shade` ausgeblendet, `HoloStage.layout(bounds:device:radius:)` zeichnet Umriss (Leuchten nur am Rand
   per Band-`shadowPath`) + Überlagerung über den ganzen iPod. Rad als Hologramm (`ClickWheelView.hologram`).
@@ -158,3 +158,6 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.0.6.1** – Musik endet, wenn die App beendet wird (app-eigener Player statt System-Musikplayer, Hintergrund-Audio).
 - **0.0.6.2** – Holo neu: kleine Projektor-Box unten (oder ohne Box, Strahl aus dem iPhone unten), Rad und Bildschirm
   werden beide projiziert (Rad als leuchtendes Hologramm), Einstellung Holo-Quelle.
+- **0.0.7** – Holo neu: normaler iPod flach in 2D als durchsichtiges Hologramm (Box/Strahlen/Holo-Quelle entfernt),
+  Hauptmenü „Zuletzt hinzugefügt“ mit Datum, Verhalten → „Bildschirm anlassen“, flüssigeres Scrollen (Listen-Cover im
+  Hintergrund, bis 120 Hz).
