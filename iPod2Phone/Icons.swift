@@ -376,6 +376,44 @@ enum Icons {
         return p
     }
 
+    /// Radio: Gerät mit Lautsprecher, Skala und Antenne.
+    static func radio(in r: CGRect) -> UIBezierPath {
+        let body = CGRect(x: r.minX, y: r.minY + r.height * 0.32, width: r.width, height: r.height * 0.62)
+        let p = UIBezierPath(roundedRect: body, cornerRadius: r.width * 0.1)
+        p.move(to: CGPoint(x: r.minX + r.width * 0.18, y: body.minY))
+        p.addLine(to: CGPoint(x: r.maxX - r.width * 0.12, y: r.minY + r.height * 0.04))
+        let sr = body.height * 0.26
+        let sc = CGPoint(x: body.minX + body.width * 0.32, y: body.midY)
+        p.append(UIBezierPath(ovalIn: CGRect(x: sc.x - sr, y: sc.y - sr, width: 2 * sr, height: 2 * sr)))
+        let lx = body.minX + body.width * 0.62, lw = body.width * 0.24
+        for f in [0.36, 0.52, 0.68] as [CGFloat] {
+            p.move(to: CGPoint(x: lx, y: body.minY + body.height * f))
+            p.addLine(to: CGPoint(x: lx + lw, y: body.minY + body.height * f))
+        }
+        return p
+    }
+
+    /// Zahnrad (Einstellungen).
+    static func gear(in r: CGRect) -> UIBezierPath {
+        let c = CGPoint(x: r.midX, y: r.midY)
+        let outer = r.width * 0.5, inner = r.width * 0.36
+        let p = UIBezierPath()
+        let teeth = 8
+        for i in 0..<(teeth * 2) {
+            let a0 = CGFloat(i) * .pi / CGFloat(teeth) - .pi / 2
+            let a1 = a0 + .pi / CGFloat(teeth)
+            let rad = i % 2 == 0 ? outer : inner
+            let pt0 = CGPoint(x: c.x + cos(a0 + 0.08) * rad, y: c.y + sin(a0 + 0.08) * rad)
+            let pt1 = CGPoint(x: c.x + cos(a1 - 0.08) * rad, y: c.y + sin(a1 - 0.08) * rad)
+            if i == 0 { p.move(to: pt0) } else { p.addLine(to: pt0) }
+            p.addLine(to: pt1)
+        }
+        p.close()
+        let hole = r.width * 0.15
+        p.append(UIBezierPath(ovalIn: CGRect(x: c.x - hole, y: c.y - hole, width: 2 * hole, height: 2 * hole)))
+        return p
+    }
+
     static func sun(in r: CGRect) -> UIBezierPath {
         let c = CGPoint(x: r.midX, y: r.midY)
         let core = r.width * 0.2

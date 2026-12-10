@@ -178,6 +178,31 @@ private let englishStrings: [String: String] = [
     // Sperre
     "Gesperrt – MENU halten zum Entsperren": "Locked – hold MENU to unlock",
     "Entsperrt": "Unlocked",
+    "Gesperrt – Home-Taste halten zum Entsperren": "Locked – hold Home to unlock",
+
+    // Radio
+    "Radio": "Radio",
+    "Verbinde…": "Connecting…",
+    "Live": "Live",
+    "Angehalten": "Paused",
+    "Sender nicht erreichbar": "Station unavailable",
+    "Kein Sender gewählt": "No station selected",
+    "Wird gespielt": "Now Playing",
+    "Eigener Sender": "Custom station",
+    "Läuft": "Playing",
+    "Sender hinzufügen…": "Add Station…",
+    "Sender hinzufügen": "Add Station",
+    "Hinzugefügt": "Added",
+    "Hinzufügen": "Add",
+    "Ungültige Adresse": "Invalid address",
+    "Abspielen": "Play",
+    "Sender löschen": "Delete Station",
+    "Adresse eines MP3/AAC-Streams, z. B. vom eigenen Raspberry Pi.": "Address of an MP3/AAC stream, e.g. from your own Raspberry Pi.",
+
+    // iPod nano
+    "Modell": "Model",
+    "Musik": "Music",
+    "Wiedergabe": "Now Playing",
 
     // Extras
     "Uhr": "Clock",

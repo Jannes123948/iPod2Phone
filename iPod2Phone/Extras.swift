@@ -294,6 +294,8 @@ final class BlocksGameScreen: ScreenView {
         message.numberOfLines = 0
         [hud, message].forEach(addSubview)
         touchArea.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        // Ohne Click Wheel (nano): Schläger mit dem Finger ziehen.
+        touchArea.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragged(_:))))
         applyPalette()
     }
 
@@ -449,6 +451,14 @@ final class BlocksGameScreen: ScreenView {
     @objc private func tapped() {
         Feedback.press()
         centerPressed()
+    }
+
+    @objc private func dragged(_ g: UIPanGestureRecognizer) {
+        guard state == .ready || state == .playing, field.width > 0 else { return }
+        let half = paddleSize.width / 2
+        paddleX = max(field.minX + half, min(field.maxX - half, g.location(in: self).x))
+        if state == .ready { placeBallOnPaddle() }
+        render()
     }
 
     // MARK: Animation

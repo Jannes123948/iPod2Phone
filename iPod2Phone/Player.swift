@@ -25,6 +25,7 @@ final class Player {
 
     /// App wird beendet: Musik anhalten.
     func stop() {
+        RadioPlayer.shared.stop()
         mp.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: [])
     }
@@ -42,6 +43,7 @@ final class Player {
             mp.shuffleMode = .off
             temporaryShuffle = false
         }
+        RadioPlayer.shared.stop()   // Musik und Radio laufen nie gleichzeitig
         mp.setQueue(with: MPMediaItemCollection(items: items))
         queueCount = items.count
         if let i = index, items.indices.contains(i) {
@@ -74,6 +76,7 @@ final class Player {
         if isPlaying {
             mp.pause()
         } else {
+            RadioPlayer.shared.stop()
             activateSession()
             mp.play()
         }

@@ -35,6 +35,13 @@ final class NowPlayingScreen: ScreenView {
     private let shuffleButton = ActionButton(image: Icons.shuffleImage)
     private let repeatButton = ActionButton(image: Icons.repeatImage)
     private let lyricsButton = ActionButton(image: Icons.quoteImage)
+    /// nano (kein Click Wheel): Tasten zum Antippen.
+    private let prevButton = ActionButton(image: Icons.image(size: CGSize(width: 30, height: 22), Icons.previous))
+    private let playButton = ActionButton(image: NowPlayingScreen.playImage)
+    private let nextButton = ActionButton(image: Icons.image(size: CGSize(width: 30, height: 22), Icons.next))
+    private static let playImage = Icons.image(size: CGSize(width: 28, height: 28), Icons.play)
+    private static let pauseImage = Icons.image(size: CGSize(width: 28, height: 28), Icons.pause)
+    private var touchControls: Bool { return Settings.deviceModel == .nano }
     private var timer: Timer?
     private var resetWork: DispatchWorkItem?
     private var currentItemID: MPMediaEntityPersistentID?
@@ -101,8 +108,39 @@ final class NowPlayingScreen: ScreenView {
             self?.updateModeButtons()
         }
         toolbar.setButtons(left: [lyricsButton], right: [shuffleButton, repeatButton])
+
+        [prevButton, playButton, nextButton].forEach(addSubview)
+        prevButton.handler = { Player.shared.previous() }
+        nextButton.handler = { Player.shared.next() }
+        playButton.handler = { [weak self] in
+            Player.shared.togglePlay()
+            self?.refreshTime()
+        }
+        // Fortschritt bzw. Lautstärke mit dem Finger setzen; Cover antippen = nächste Seite (wie Mitte drücken).
+        slider.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(sliderTouched(_:))))
+        slider.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(sliderTouched(_:))))
+        artStage.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(artTapped)))
         applyPalette()
         applyPage()
+    }
+
+    @objc private func artTapped() {
+        Feedback.press()
+        centerPressed()
+    }
+
+    @objc private func sliderTouched(_ g: UIGestureRecognizer) {
+        guard slider.bounds.width > 0 else { return }
+        let v = max(0, min(1, g.location(in: slider).x / slider.bounds.width))
+        if page == .volume || temporaryVolume {
+            volume.volume = Float(v)
+            slider.value = CGFloat(volume.volume)
+        } else {
+            let player = Player.shared
+            guard player.duration > 0 else { return }
+            player.currentTime = min(player.duration - 1, Double(v) * player.duration)
+            refreshTime()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -147,6 +185,7 @@ final class NowPlayingScreen: ScreenView {
         reflection.backgroundColor = artwork.backgroundColor
         slider.palette = p
         dots.palette = p
+        [prevButton, playButton, nextButton].forEach { $0.idleColor = p.text }
         applyEdgeSmoothing()
         updateModeButtons()
     }
@@ -358,6 +397,7 @@ final class NowPlayingScreen: ScreenView {
         let current = min(player.currentTime, duration)
         elapsedLabel.text = format(current)
         remainingLabel.text = "-" + format(max(0, duration - current))
+        playButton.setIcon(player.isPlaying ? NowPlayingScreen.pauseImage : NowPlayingScreen.playImage)
         updateLyricsLine(animated: true)
         if page == .volume || temporaryVolume {
             // Folgt auch den Lautstärketasten am iPhone.
@@ -477,7 +517,17 @@ final class NowPlayingScreen: ScreenView {
         let dotsH = max(14, round(H * 0.07))
         dots.frame = CGRect(x: 0, y: c.maxY - dotsH - 2, width: W, height: dotsH)
         let rowH = max(22, round(H * 0.1))
-        let rowY = dots.frame.minY - rowH
+        // nano: Tastenreihe zwischen Fortschritt und Seitenpunkten.
+        let controlsH = touchControls ? max(40, round(H * 0.13)) : 0
+        [prevButton, playButton, nextButton].forEach { $0.isHidden = !touchControls }
+        if touchControls {
+            let b = round(controlsH * 0.8)
+            let cy = dots.frame.minY - controlsH + (controlsH - b) / 2
+            playButton.frame = CGRect(x: round((W - b) / 2), y: cy, width: b, height: b)
+            prevButton.frame = CGRect(x: playButton.frame.minX - b * 1.9, y: cy, width: b, height: b)
+            nextButton.frame = CGRect(x: playButton.frame.maxX + b * 0.9, y: cy, width: b, height: b)
+        }
+        let rowY = dots.frame.minY - controlsH - rowH
         let timeFont = UIFont.monospacedDigitSystemFont(ofSize: max(12, round(H * 0.048)), weight: .regular)
         elapsedLabel.font = timeFont
         remainingLabel.font = timeFont

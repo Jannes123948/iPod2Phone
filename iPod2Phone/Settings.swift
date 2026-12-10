@@ -34,7 +34,7 @@ enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
                                "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary", "lightCase", "lightScreen", "lightWheel",
-                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "keepScreenOn"]
+                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "keepScreenOn", "deviceModel"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -58,6 +58,7 @@ enum Settings {
             "onlineLyrics": true,
             "keepScreenOn": false,
             "deviceStyle": DeviceStyle.classic.rawValue,
+            "deviceModel": DeviceModel.classic.rawValue,
             "holoBackground": HoloBackground.black.rawValue,
             "holoBeam": HoloBeam.cyan.rawValue,
             "holoAnimation": true
@@ -151,6 +152,12 @@ enum Settings {
     static var deviceStyle: DeviceStyle {
         get { return value("deviceStyle", DeviceStyle.classic) }
         set { defaults.set(newValue.rawValue, forKey: "deviceStyle") }
+    }
+
+    /// iPod classic oder iPod nano (7. Generation).
+    static var deviceModel: DeviceModel {
+        get { return value("deviceModel", DeviceModel.classic) }
+        set { defaults.set(newValue.rawValue, forKey: "deviceModel") }
     }
 
     static var holoBackground: HoloBackground {

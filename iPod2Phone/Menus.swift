@@ -25,10 +25,45 @@ enum Menus {
                 MenuItem(L("Titel")).onSelect { $0.push(songs(title: L("Titel")) { Library.songs() }) },
                 MenuItem(L("Zuletzt hinzugefügt")).onSelect { $0.push(recentlyAdded()) },
                 MenuItem(L("Genres")).onSelect { $0.push(genres()) },
+                MenuItem(L("Radio")).onSelect { $0.push(radio()) },
                 MenuItem(L("Podcasts")).onSelect { $0.push(podcasts()) },
                 MenuItem(L("Hörbücher")).onSelect { $0.push(audiobooks()) },
                 MenuItem(L("Extras")).onSelect { $0.push(extras()) },
                 MenuItem(L("Einstellungen")).onSelect { $0.push(settings()) },
+                MenuItem(L("Titel mischen")).onSelect { host in
+                    Player.shared.shuffleAll()
+                    host.showNowPlaying()
+                }
+            ]
+            if Player.shared.nowPlayingItem != nil || RadioPlayer.shared.isActive {
+                items.append(MenuItem(L("Wird wiedergegeben")).onSelect { $0.showNowPlaying() })
+            }
+            return items
+        }
+        screen.reloadsOnAppear = true
+        return screen
+    }
+
+    /// "Musik" auf dem nano-Startbildschirm: die Mediathek-Einträge des classic-Hauptmenüs.
+    static func music() -> MenuScreen {
+        let screen = MenuScreen(title: L("Musik")) {
+            var items: [MenuItem] = []
+            if !Library.isAuthorized {
+                items.append(MenuItem(L("Zugriff erlauben")).onSelect { host in
+                    if Library.status == .notDetermined {
+                        Library.requestAccess { _ in host.libraryAccessChanged() }
+                    } else {
+                        Library.openAppSettings()
+                    }
+                })
+            }
+            items += [
+                MenuItem(L("Wiedergabelisten")).onSelect { $0.push(playlists()) },
+                MenuItem(L("Interpreten")).onSelect { $0.push(artists()) },
+                MenuItem(L("Alben")).onSelect { $0.push(albums()) },
+                MenuItem(L("Titel")).onSelect { $0.push(songs(title: L("Titel")) { Library.songs() }) },
+                MenuItem(L("Zuletzt hinzugefügt")).onSelect { $0.push(recentlyAdded()) },
+                MenuItem(L("Genres")).onSelect { $0.push(genres()) },
                 MenuItem(L("Titel mischen")).onSelect { host in
                     Player.shared.shuffleAll()
                     host.showNowPlaying()
@@ -380,6 +415,11 @@ enum Menus {
     static func appearance() -> MenuScreen {
         let screen = MenuScreen(title: L("Darstellung")) { () -> [MenuItem] in
             var items: [MenuItem] = [
+                MenuItem(L("Modell"))
+                    .withIcon(Icons.settingsIcon(Icons.device))
+                    .withDetail { Settings.deviceModel.name }
+                    .onSelect { $0.push(choice(title: L("Modell"), options: DeviceModel.allCases, name: { $0.name },
+                                               get: { Settings.deviceModel }, set: { Settings.deviceModel = $0 })) },
                 MenuItem(L("Stil"))
                     .withIcon(Icons.settingsIcon(Icons.screen))
                     .withDetail { Settings.deviceStyle.name }
@@ -457,6 +497,10 @@ enum Menus {
                     .withAccessory(.none)
                     .onSelect { _ in Settings.albumsCoverFlow.toggle() }
             ]
+            // Der nano hat kein Click Wheel.
+            if Settings.deviceModel == .nano {
+                items.removeAll { $0.title == L("Radfarbe") }
+            }
             return items
         }
         screen.reloadsOnAppear = true

@@ -85,6 +85,12 @@ final class StatusBarView: UIView {
     }
 
     func updatePlaybackState() {
+        let radio = RadioPlayer.shared
+        if radio.isActive {
+            stateView.image = radio.isPlaying ? StatusBarView.playImage : StatusBarView.pauseImage
+            stateView.isHidden = false
+            return
+        }
         switch Player.shared.mp.playbackState {
         case .playing, .seekingForward, .seekingBackward:
             stateView.image = StatusBarView.playImage

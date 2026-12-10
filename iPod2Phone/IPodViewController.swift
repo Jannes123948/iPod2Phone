@@ -1,7 +1,8 @@
 import UIKit
 import MediaPlayer
 
-/// Das komplette Gerät: Gehäuse, Bildschirm mit Navigations-Stack und Click Wheel.
+/// Das komplette Gerät: Gehäuse, Bildschirm mit Navigations-Stack und Click Wheel (bzw. beim nano: Touchscreen
+/// mit Home-Taste).
 final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
     private let body = CAGradientLayer()
     /// Lichteffekt: Glanzstreifen + Schattenseite auf dem Gehäuse, Spiegelung auf dem Bildschirmglas.
@@ -17,6 +18,9 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
     private let slideshow = ArtworkSlideshowView()
     /// Stil "Holo": iPod als durchsichtiges 2D-Hologramm (Umriss, Leuchten, Raster).
     private let holo = HoloStage()
+    /// Stil "iPod nano": Glas-Vorderseite (weiß/schwarz) im farbigen Alu-Rahmen + Home-Taste.
+    private let nanoFront = CALayer()
+    private let homeButton = NanoHomeButton()
     let volume = VolumeController()
 
     private var stack: [ScreenView] = []
@@ -39,6 +43,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         super.viewDidLoad()
         view.backgroundColor = UIColor(white: 0.6, alpha: 1)
         view.layer.addSublayer(body)
+        view.layer.addSublayer(nanoFront)
         view.layer.addSublayer(shade)
         view.layer.addSublayer(shine)
         view.addSubview(volume.volumeView)
@@ -56,7 +61,16 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         bezel.layer.addSublayer(glare)
         view.addSubview(bezel)
         view.addSubview(wheel)
-        holo.install(in: view, bezel: bezel, wheel: wheel)
+        view.addSubview(homeButton)
+        homeButton.onPress = { [weak self] in
+            Feedback.press()
+            self?.goHome()
+        }
+        homeButton.onHold = { [weak self] in
+            Feedback.press()
+            self?.toggleLock()
+        }
+        holo.install(in: view, bezel: bezel, parts: [wheel, homeButton])
 
         swipeBack.addTarget(self, action: #selector(swipedBack))
         swipeBack.direction = .right
@@ -101,8 +115,9 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
                        name: UIApplication.didBecomeActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(appWillResignActive),
                        name: UIApplication.willResignActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(radioChanged), name: .radioChanged, object: nil)
 
-        push(Menus.main(slideshow: slideshow), animated: false)
+        push(makeRoot(), animated: false)
 
         Library.requestAccess { [weak self] _ in
             self?.libraryAccessChanged()
@@ -120,16 +135,21 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         wheel.onPress = { [weak self] button in
             guard let self = self else { return }
             if self.locked {
-                self.showToast(L("Gesperrt – MENU halten zum Entsperren"))
+                self.showToast(self.lockHint)
                 return
             }
             Feedback.press()
+            // Läuft Radio, steuern ⏯/⏭/⏮ das Radio (⏭/⏮ = nächster/vorheriger Sender).
+            let radio = RadioPlayer.shared
             switch button {
             case .menu: self.back()
             case .center: self.stack.last?.centerPressed()
-            case .playPause: Player.shared.togglePlay()
-            case .next: Player.shared.next()
-            case .previous: Player.shared.previous()
+            case .playPause:
+                if radio.isActive { radio.togglePlay() } else { Player.shared.togglePlay() }
+            case .next:
+                if radio.isActive { radio.step(1) } else { Player.shared.next() }
+            case .previous:
+                if radio.isActive { radio.step(-1) } else { Player.shared.previous() }
             }
         }
         wheel.onHoldBegan = { [weak self] button in
@@ -141,6 +161,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             }
             guard !self.locked else { return }
             Feedback.press()
+            if RadioPlayer.shared.isActive, button == .next || button == .previous { return }
             switch button {
             case .next: Player.shared.mp.beginSeekingForward()
             case .previous: Player.shared.mp.beginSeekingBackward()
@@ -157,12 +178,17 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
 
     // MARK: Tastensperre + Hinweise
 
+    private var lockHint: String {
+        return Settings.deviceModel == .nano ? L("Gesperrt – Home-Taste halten zum Entsperren")
+                                             : L("Gesperrt – MENU halten zum Entsperren")
+    }
+
     func toggleLock() {
         locked.toggle()
         content.isUserInteractionEnabled = !locked
         swipeBack.isEnabled = !locked
         statusBar.locked = locked
-        showToast(locked ? L("Gesperrt – MENU halten zum Entsperren") : L("Entsperrt"))
+        showToast(locked ? lockHint : L("Entsperrt"))
     }
 
     /// Kurze Einblendung mitten auf dem Bildschirm.
@@ -213,20 +239,34 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         }
         stack = []
         pendingPops = 0
-        push(Menus.main(slideshow: slideshow), animated: false)
+        push(makeRoot(), animated: false)
         path.forEach { push($0, animated: false) }
         applyTheme()
     }
 
+    /// Startbildschirm: Hauptmenü (classic/Holo) bzw. Symbole (nano).
+    private func makeRoot() -> ScreenView {
+        if Settings.deviceModel == .nano { return NanoHomeScreen() }
+        return Menus.main(slideshow: slideshow)
+    }
+
     /// Gehäuse, Rad, Bildschirm und Systemfarbe neu anwenden (sofort sichtbar).
     func applyTheme() {
+        // Wechsel zwischen nano und classic: anderer Startbildschirm → Navigation neu aufbauen.
+        let nano = Settings.deviceModel == .nano
+        let holoStyle = Settings.deviceStyle == .holo
+        if let root = stack.first, (root is NanoHomeScreen) != nano {
+            DispatchQueue.main.async { [weak self] in
+                self?.rebuild(path: [Menus.settings(), Menus.appearance()])
+            }
+        }
         let theme = Theme.current
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         body.colors = theme.bodyColors.map { $0.cgColor }
         body.locations = theme.bodyLocations
         CATransaction.commit()
-        if Settings.deviceStyle == .holo {
+        if holoStyle {
             // Hologramm: Bildschirmrahmen leuchtet in der Holo-Farbe, Gehäuse zeichnet `HoloStage`.
             let c = Settings.holoBeam.color
             view.backgroundColor = Settings.holoBackground.color
@@ -237,13 +277,30 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             bezel.layer.shadowOpacity = 0.6
             bezel.layer.shadowRadius = 10
             bezel.layer.shadowOffset = .zero
+            homeButton.setHologram(c)
+        } else if nano {
+            // Schwarzer Rand ums Display in der Glasfront (weiß bei hellen, schwarz bei dunklen Farben).
+            view.backgroundColor = theme.bodyColors.last
+            bezel.backgroundColor = UIColor(white: 0.02, alpha: 1)
+            bezel.layer.borderWidth = 0
+            bezel.layer.shadowOpacity = 0
+            let front = Settings.deviceColor.isDark ? UIColor(white: 0.06, alpha: 1) : UIColor(white: 0.97, alpha: 1)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            nanoFront.backgroundColor = front.cgColor
+            nanoFront.borderColor = UIColor(white: Settings.deviceColor.isDark ? 1 : 0, alpha: 0.08).cgColor
+            nanoFront.borderWidth = 1
+            CATransaction.commit()
+            homeButton.setColors(front: front)
         } else {
             view.backgroundColor = theme.bodyColors.last
             bezel.backgroundColor = theme.bezel
             bezel.layer.borderWidth = 0
             bezel.layer.shadowOpacity = 0
         }
-        let holoStyle = Settings.deviceStyle == .holo
+        nanoFront.isHidden = !nano || holoStyle
+        homeButton.isHidden = !nano
+        wheel.isHidden = nano
         // Holo: kein echtes Gehäuse, nur der leuchtende Umriss.
         body.isHidden = holoStyle
         wheel.hologram = holoStyle ? Settings.holoBeam.color : nil
@@ -343,16 +400,17 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         let W = view.bounds.width, H = view.bounds.height
         let safe = view.safeAreaInsets
         let holoStyle = Settings.deviceStyle == .holo
-        // Klassisch füllt das Gehäuse den ganzen Bildschirm. Holo: derselbe iPod (gleiche Aufteilung),
-        // aber als freistehender Umriss mit etwas Rand rundherum.
+        let nano = Settings.deviceModel == .nano
+        // Normal füllt das Gehäuse den ganzen Bildschirm. Holo: derselbe iPod (gleiche Aufteilung),
+        // aber als freistehender Umriss mit Rand rundherum und Platz für den Lichtkegel unten.
         let device: CGRect
         let sideMargin: CGFloat
         let top: CGFloat
         let bottom: CGFloat
         if holoStyle {
-            let m = round(W * 0.055)
+            let m = round(W * 0.07)
             let caseTop = max(safe.top, 20) + 6
-            let caseBottom = H - max(safe.bottom, 10) - 6
+            let caseBottom = H - max(safe.bottom, 10) - round(H * 0.08)
             device = CGRect(x: m, y: caseTop, width: W - 2 * m, height: caseBottom - caseTop)
             sideMargin = round(device.width * 0.055)
             top = device.minY + sideMargin
@@ -367,8 +425,32 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         let bezelW = device.width - 2 * sideMargin
         let bezelH = round(min(bezelW * 1.14, available * 0.53))
         bezel.frame = CGRect(x: device.minX + sideMargin, y: top, width: bezelW, height: bezelH)
-        let border: CGFloat = holoStyle ? 4 : 5
-        let caseRadius = holoStyle ? round(device.width * 0.1) : 0
+        var border: CGFloat = holoStyle ? 4 : 5
+        let caseRadius = holoStyle ? round(device.width * (nano ? 0.12 : 0.1)) : 0
+        bezel.layer.cornerRadius = 10
+
+        // nano: großes Display, darunter die Home-Taste. Normal in einer Glasfront mit farbigem Alu-Rahmen außen,
+        // bei Holo im leuchtenden Umriss.
+        if nano {
+            let rim = holoStyle ? 0 : max(4, round(W * 0.022))
+            let front = device.insetBy(dx: rim, dy: rim)
+            let homeD = round(device.width * 0.16)
+            let bottomInset = holoStyle ? round(homeD * 0.35) : max(safe.bottom, 12) + round(H * 0.012)
+            let homeY = device.maxY - bottomInset - homeD
+            homeButton.frame = CGRect(x: round(device.midX - homeD / 2), y: homeY, width: homeD, height: homeD)
+            let side = round(device.width * 0.075)
+            let bezelTop = holoStyle ? device.minY + side : max(safe.top, 20) + round(H * 0.012)
+            let bezelBottom = homeY - round(homeD * 0.35)
+            bezel.frame = CGRect(x: device.minX + side, y: bezelTop, width: device.width - 2 * side,
+                                 height: bezelBottom - bezelTop)
+            bezel.layer.cornerRadius = 5
+            border = 3
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            nanoFront.frame = front
+            nanoFront.cornerRadius = round(W * 0.09)
+            CATransaction.commit()
+        }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -397,7 +479,7 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         let d = round(min(device.width * 0.70, wheelAreaH * 0.86))
         wheel.frame = CGRect(x: round(device.midX - d / 2), y: round(wheelTop + (wheelAreaH - d) / 2), width: d, height: d)
         if holoStyle {
-            holo.layout(bounds: view.bounds, device: device, radius: caseRadius)
+            holo.layout(bounds: view.bounds, device: device, radius: caseRadius, emitter: CGPoint(x: W / 2, y: H - 2))
         }
     }
 
@@ -473,9 +555,35 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         pop()
     }
 
+    /// "Wird wiedergegeben": bei aktivem Radio der Radio-Bildschirm, sonst die Musik-Wiedergabe.
     func showNowPlaying() {
+        if RadioPlayer.shared.isActive && !Player.shared.isPlaying {
+            showRadio()
+            return
+        }
         if stack.last is NowPlayingScreen { return }
         push(NowPlayingScreen(volume: volume))
+    }
+
+    func showRadio() {
+        if stack.last is RadioScreen { return }
+        push(RadioScreen(volume: volume))
+    }
+
+    /// nano: Home-Taste = zurück zum Startbildschirm.
+    func goHome() {
+        if locked {
+            showToast(lockHint)
+            return
+        }
+        guard !animating, stack.count > 1 else { return }
+        // Zwischenebenen ohne Animation entfernen, dann von der obersten zurückgleiten.
+        while stack.count > 2 {
+            let s = stack.remove(at: 1)
+            s.removeFromSuperview()
+            s.didDisappear()
+        }
+        pop()
     }
 
     @objc private func swipedBack() {
@@ -527,6 +635,18 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
             return
         }
         statusBar.updatePlaybackState()
+    }
+
+    private var radioWasActive = false
+
+    @objc private func radioChanged() {
+        statusBar.updatePlaybackState()
+        // Hauptmenü / nano-Startbildschirm: "Wird wiedergegeben" ein- oder ausblenden (nur wenn Radio an/aus geht,
+        // nicht bei jedem neuen Titel aus dem Stream).
+        let active = RadioPlayer.shared.isActive
+        guard active != radioWasActive else { return }
+        radioWasActive = active
+        if stack.count == 1 { stack.first?.willAppear() }
     }
 
     @objc private func appWillResignActive() {
