@@ -341,6 +341,8 @@ final class MenuCell: UITableViewCell {
     private var slot: Slot = .none
     /// Zählt Neubelegungen: ein im Hintergrund geladenes Cover landet nur in der Zelle, für die es geladen wurde.
     private var artToken = 0
+    /// Laufender Ladeauftrag; wird abgebrochen, sobald die Zeile etwas anderes zeigt (schnelles Scrollen).
+    private var artWork: DispatchWorkItem?
     /// Schriften nur bei geänderter Zeilenhöhe neu setzen.
     private var fontKey: (CGFloat, Bool) = (0, false)
 
@@ -379,6 +381,8 @@ final class MenuCell: UITableViewCell {
         detail.text = item.detail?()
 
         artToken += 1
+        artWork?.cancel()
+        artWork = nil
         switch slot {
         case .artwork:
             if let img = ArtworkCache.cached(for: item.artworkItem, size: MenuCell.artSize) {
@@ -388,7 +392,7 @@ final class MenuCell: UITableViewCell {
                 // Laden + Verkleinern im Hintergrund – sonst stockt schnelles Scrollen bei jeder neuen Zeile.
                 if let art = item.artworkItem, art.artwork != nil {
                     let token = artToken
-                    ArtworkCache.listQueue.async { [weak self] in
+                    let work = DispatchWorkItem { [weak self] in
                         let img = ArtworkCache.image(for: art, size: MenuCell.artSize)
                         DispatchQueue.main.async {
                             guard let self = self, self.artToken == token, let img = img else { return }
@@ -396,6 +400,8 @@ final class MenuCell: UITableViewCell {
                             self.apply()
                         }
                     }
+                    artWork = work
+                    ArtworkCache.listQueue.async(execute: work)
                 }
             }
         case .icon:

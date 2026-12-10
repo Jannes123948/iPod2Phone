@@ -442,7 +442,8 @@ final class CoverFlowScreen: ScreenView {
 /// Ein Cover mit Spiegelung darunter. Die Spiegelung ist fest ins Bild eingerechnet (keine Masken) und
 /// das Bild wird im Hintergrund geladen – so bleibt der Cover Flow auch beim schnellen Scrollen flüssig.
 final class CoverView: UIView {
-    private static let queue = DispatchQueue(label: "ipod2phone.coverflow.artwork", qos: .userInitiated)
+    private static let queue = DispatchQueue(label: "ipod2phone.coverflow.artwork", qos: .userInitiated,
+                                             autoreleaseFrequency: .workItem)
     private static let pixelSize: CGFloat = 400
 
     private let imageView = UIImageView()

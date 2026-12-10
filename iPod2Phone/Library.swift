@@ -184,7 +184,8 @@ enum ArtworkCache {
     }
 
     /// Hintergrund-Warteschlange für Listen-Cover (Laden + Verkleinern blockiert sonst das Scrollen).
-    static let listQueue = DispatchQueue(label: "ipod2phone.list.artwork", qos: .userInitiated)
+    static let listQueue = DispatchQueue(label: "ipod2phone.list.artwork", qos: .userInitiated,
+                                         autoreleaseFrequency: .workItem)
 
     /// `size` = gewünschte Kantenlänge in Pixeln.
     static func image(for item: MPMediaItem?, size: CGFloat) -> UIImage? {
@@ -192,8 +193,13 @@ enum ArtworkCache {
         let id = item.albumPersistentID != 0 ? item.albumPersistentID : item.persistentID
         let key = "\(id)-\(Int(size))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
-        guard let original = art.image(at: CGSize(width: size, height: size)) else { return nil }
-        let img = downscaled(original, maxPixels: size)
+        // Das Original (oft mehrere MB) sofort wieder freigeben – im Hintergrund würde es sonst erst viel später
+        // aufgeräumt, und beim Scrollen durch viele Titel stapeln sich die Originale bis zum Speichermangel.
+        let loaded: UIImage? = autoreleasepool {
+            guard let original = art.image(at: CGSize(width: size, height: size)) else { return nil }
+            return downscaled(original, maxPixels: size)
+        }
+        guard let img = loaded else { return nil }
         let cost = Int(img.size.width * img.scale * img.size.height * img.scale * 4)
         cache.setObject(img, forKey: key, cost: cost)
         return img
