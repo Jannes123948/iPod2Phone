@@ -2,6 +2,11 @@
 
 Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
 
+## 0.1.0
+- Neu: Wetter-App wie unter iOS (aktuell, stündlich, 10 Tage, DWD-Radar, Kacheln), Werte einzeln von Wittboy oder DWD
+- Neu: eigene Senderliste je Pi (Lars-Pi / Jannes-Pi)
+- Radio: dünne Signalbalken + dB, Sendernamen nicht mehr abgeschnitten, Ton nur auf dem iPhone (Pi-Lautsprecher stumm)
+
 ## 0.0.9.1
 - Neu: Analog-Uhr – Uhr-App zeigt Analog, Digital oder beides (Mitte drücken bzw. antippen wechselt)
 

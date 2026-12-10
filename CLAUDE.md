@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -75,6 +75,7 @@ python tools/gen_pbxproj.py .
 | `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `DeviceModel` (iPod classic/iPod nano), `HoloBackground` (8), `HoloBeam` (8 = „Holo-Farbe“, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Halo, Gehäuse-Umriss mit Glaskante, Raster + Abtastlinie über dem ganzen iPod, gemeinsames Schweben/Flackern) |
 | `Radio.swift` | `RadioStation`/`RadioStations` (feste Sender NDR 1 Welle Nord Lübeck, Ostseewelle, NDR 90,3 + eigene in UserDefaults `radioStations`), `RadioPlayer` (AVPlayer, ICY-Titel über `AVPlayerItemMetadataOutput`, Kontrollzentrum + `MPRemoteCommandCenter`, Notification `.radioChanged`), `RadioScreen`, `Menus.radio()`, `askForStation` |
 | `PiRadio.swift` | Radio über Raspberry Pi + SDR-Stick via „SDR-Zentrale“ (Port 8090, `/api/digitalradio/sdr`: `status`/`stations` ohne Login, `enter`/`tune`/`scan`/`scancancel`/`leave` mit PIN-Cookie über `/api/login`); `PiRadio.hosts` Jannes-Pi 10.0.10.25 / Lars-Pi 10.0.0.20, PIN je Pi im Schlüsselbund; `Signal` (Balken + dB: DAB+ SNR, UKW Pilot); Menüs `dabRadio` (Suchlauf, Alle Sender, Kanäle – bestes Signal zuerst), `fmRadio`, `piSettings`; `PiScanScreen`; `SignalBarsView`. Stick wird nur zurückgegeben (`leave`), wenn die App ihn umgeschaltet hat |
+| `Weather.swift` | Wetter: `WeatherService` (Bright Sky = DWD: `current_weather`, `weather` 10 Tage, `radar` plain; Grundkarte DWD-WMS `dwd:Warngebiete_Kreise`; Wittboy über `/api/wetter/jetzt`, Standort `/api/standort` der Zentrale), `WeatherField`-Quelle je Wert (UserDefaults `weatherSource.*`), `WeatherScreen`, `RadarView`/`RadarScreen`, `WeatherIcons` (farbig), `Menus.weatherSettings` |
 | `Nano.swift` | iPod nano 7G: `NanoHomeScreen` (runde Symbole, 2 Spalten, seitenweise), `NanoIconView`, `NanoHomeButton` (Drücken = Start, 1 s halten = Sperre, Holo-Variante) |
 | `Extras.swift` | `ClockScreen` (Analog/Digital/beides, `ClockStyle` in UserDefaults `clockStyle`, Mitte/Antippen wechselt; `AnalogClockView` nur CALayer, Sekundenzeiger per CADisplayLink 30 fps), `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
 
@@ -185,3 +186,4 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.0.9** – Radio über den Raspberry Pi mit SDR-Stick (DAB+/UKW, Suchlauf, Kanäle, bestes Signal zuerst),
   Signalstärke als Balken + dB, Pi wählbar (Jannes-Pi / Lars-Pi), Radio-Menü Internetradio/DAB+/UKW/Raspberry Pi.
 - **0.0.9.1** – Analog-Uhr (Analog / Digital / beides, Mitte bzw. Antippen wechselt).
+- **0.1.0** – Wetter-App (DWD + Wittboy je Wert), Senderliste je Pi, dünne Signalbalken, Pi-Lautsprecher stumm.
