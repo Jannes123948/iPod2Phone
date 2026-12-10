@@ -302,6 +302,29 @@ enum Icons {
         return p
     }
 
+    /// Sonne hinter Wolke (Wetter).
+    static func weather(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath()
+        let sc = CGPoint(x: r.minX + r.width * 0.36, y: r.minY + r.height * 0.34)
+        let sr = r.width * 0.17
+        p.append(UIBezierPath(arcCenter: sc, radius: sr, startAngle: .pi * 0.75, endAngle: .pi * 2.1, clockwise: true))
+        for i in 0..<5 {
+            let a = CGFloat.pi * (0.75 + CGFloat(i) * 0.3) + .pi * 0.2
+            p.move(to: CGPoint(x: sc.x + cos(a) * sr * 1.45, y: sc.y + sin(a) * sr * 1.45))
+            p.addLine(to: CGPoint(x: sc.x + cos(a) * sr * 1.9, y: sc.y + sin(a) * sr * 1.9))
+        }
+        let base = r.minY + r.height * 0.86
+        p.move(to: CGPoint(x: r.minX + r.width * 0.24, y: base))
+        p.addArc(withCenter: CGPoint(x: r.minX + r.width * 0.26, y: base - r.height * 0.13), radius: r.height * 0.13,
+                 startAngle: .pi / 2, endAngle: .pi * 1.4, clockwise: true)
+        p.addArc(withCenter: CGPoint(x: r.minX + r.width * 0.52, y: base - r.height * 0.24), radius: r.height * 0.22,
+                 startAngle: .pi * 1.05, endAngle: .pi * 1.9, clockwise: true)
+        p.addArc(withCenter: CGPoint(x: r.minX + r.width * 0.78, y: base - r.height * 0.12), radius: r.height * 0.12,
+                 startAngle: .pi * 1.4, endAngle: .pi / 2, clockwise: true)
+        p.close()
+        return p
+    }
+
     static func stopwatch(in r: CGRect) -> UIBezierPath {
         let face = CGRect(x: r.minX + r.width * 0.06, y: r.minY + r.height * 0.16,
                           width: r.width * 0.88, height: r.height * 0.84)

@@ -333,6 +333,9 @@ enum Menus {
     static func extras() -> MenuScreen {
         return MenuScreen(title: L("Extras")) {
             [
+                MenuItem(L("Wetter"))
+                    .withIcon(Icons.settingsIcon(Icons.weather))
+                    .onSelect { $0.push(WeatherScreen()) },
                 MenuItem(L("Uhr"))
                     .withIcon(Icons.settingsIcon(Icons.clock))
                     .onSelect { $0.push(ClockScreen()) },
@@ -373,6 +376,9 @@ enum Menus {
                     .withIcon(Icons.settingsIcon(Icons.radio))
                     .withDetail { PiRadio.hostName }
                     .onSelect { $0.push(piSettings()) },
+                MenuItem(L("Wetter"))
+                    .withIcon(Icons.settingsIcon(Icons.weather))
+                    .onSelect { $0.push(weatherSettings()) },
                 MenuItem(L("Sprache"))
                     .withIcon(Icons.settingsIcon(Icons.globe))
                     .withDetail { Settings.language.name }

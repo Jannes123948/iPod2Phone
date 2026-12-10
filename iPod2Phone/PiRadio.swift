@@ -29,7 +29,6 @@ enum PiRadio {
             // Läuft gerade Radio über den bisherigen Pi, bekommt der seinen Stick zurück.
             if RadioPlayer.shared.station?.isPi == true { RadioPlayer.shared.stop() }
             UserDefaults.standard.set(newValue, forKey: addressKey)
-            lastStations = nil
             lastError = nil
         }
     }
@@ -45,7 +44,7 @@ enum PiRadio {
         set { Keychain.set(newValue, for: "sdrZentralePIN-" + (baseURL?.host ?? "")) }
     }
 
-    private static var baseURL: URL? {
+    static var baseURL: URL? {
         var a = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if !a.lowercased().hasPrefix("http") { a = "http://" + a }
         while a.hasSuffix("/") { a.removeLast() }
@@ -54,7 +53,12 @@ enum PiRadio {
 
     // MARK: Lieblingssender (DAB+ über den Pi)
 
-    static let stations: [RadioStation] = [
+    /// Lieblingssender nur beim Jannes-Pi (Lübecker DAB+-Sender); andere Pis haben nur ihren eigenen Suchlauf.
+    static var stations: [RadioStation] {
+        return hostName == "Jannes-Pi" ? jannesFavourites : []
+    }
+
+    private static let jannesFavourites: [RadioStation] = [
         RadioStation(id: "pi-dab-9A-0xd7e1", name: "NDR 1 Welle Nord HL", url: "", region: "DAB+ 9A",
                      source: RadioStation.piDAB, kanal: "9A", sid: "0xd7e1", mhz: nil, dabName: "NDR 1 SH HL"),
         RadioStation(id: "pi-dab-9D-0x14e6", name: "Ostseewelle HL", url: "", region: "DAB+ 9D",
@@ -125,16 +129,42 @@ enum PiRadio {
         }
     }
 
-    private(set) static var lastStations: Stations?
+    /// Senderliste je Pi (Schlüssel = Adresse). Wird in UserDefaults gespeichert, damit jeder Pi seine eigenen
+    /// Sender behält – auch wenn er gerade nicht erreichbar ist oder man zwischen den Pis wechselt.
+    private static var cache: [String: Stations] = [:]
+    private static func storeKey(_ address: String) -> String { return "piStations." + address }
+
+    static var lastStations: Stations? {
+        if let s = cache[address] { return s }
+        guard let data = UserDefaults.standard.data(forKey: storeKey(address)),
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        let list = parseStations(json)
+        cache[address] = list
+        return list
+    }
+
     private(set) static var lastError: String?
 
     static func loadStations(_ completion: @escaping (Stations?) -> Void) {
+        let forAddress = address
         request("GET", "/api/digitalradio/sdr?action=stations", body: nil, auth: false) { result in
             switch result {
             case .failure(let f):
                 lastError = f.message
-                completion(nil)
+                completion(lastStations)
             case .success(let json):
+                let list = parseStations(json)
+                cache[forAddress] = list
+                if let data = try? JSONSerialization.data(withJSONObject: json) {
+                    UserDefaults.standard.set(data, forKey: storeKey(forAddress))
+                }
+                lastError = nil
+                completion(list)
+            }
+        }
+    }
+
+    private static func parseStations(_ json: [String: Any]) -> Stations {
                 var list = Stations()
                 for e in (json["dab"] as? [[String: Any]]) ?? [] {
                     let ch = (e["channel"] as? String ?? "").uppercased()
@@ -160,11 +190,7 @@ enum PiRadio {
                 }
                 list.dab.sort { ($0.signal?.db ?? -99) > ($1.signal?.db ?? -99) }
                 list.fm.sort { $0.signal.db > $1.signal.db }
-                lastStations = list
-                lastError = nil
-                completion(list)
-            }
-        }
+                return list
     }
 
     /// Signal eines Pi-Senders laut letztem Suchlauf.
@@ -237,7 +263,11 @@ enum PiRadio {
                                           : ["band": "fm", "freq": s.mhz ?? 0]
             request("POST", "/api/digitalradio/sdr?action=tune", body: body, auth: true) { r in
                 switch r {
-                case .success: completion(.success(stream))
+                case .success:
+                    // Ton nur auf dem iPhone: Der Lautsprecher am Pi folgt sonst jedem Senderwechsel mit.
+                    request("POST", "/api/lautsprecher", body: ["quelle": ""], auth: true) { _ in
+                        completion(.success(stream))
+                    }
                 case .failure(let f): completion(.failure(f))
                 }
             }
@@ -370,7 +400,7 @@ final class SignalBarsView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let gap = max(1.5, bounds.width * 0.06)
+        let gap = bounds.width < 20 ? 1 : max(1.5, bounds.width * 0.06)
         let w = (bounds.width - gap * 4) / 5
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -558,7 +588,7 @@ extension Menus {
                 return MenuItem("\(L("Kanal")) \(c.channel)")
                     .withSubtitle(c.ensemble.isEmpty ? names : c.ensemble)
                     .withIcon(Icons.settingsIcon(Icons.radio))
-                    .withDetail { c.signal?.text }
+                    .withSignal(c.signal)
                     .onSelect { $0.push(dabChannel(c)) }
             }
             return items
@@ -680,7 +710,8 @@ extension Menus {
 
     private static func scanItem(band: String) -> MenuItem {
         return MenuItem(L("Suchlauf starten"))
-            .withSubtitle(band == "dab" ? L("Alle DAB+-Kanäle, dauert einige Minuten") : L("UKW-Band, ca. 30 Sekunden"))
+            .withSubtitle(PiRadio.hostName + " · " + (band == "dab" ? L("Alle DAB+-Kanäle, dauert einige Minuten")
+                                                                  : L("UKW-Band, ca. 30 Sekunden")))
             .withIcon(Icons.settingsIcon(Icons.reset))
             .withAccessory(.none)
             .asPinned()
@@ -699,7 +730,7 @@ extension Menus {
         return MenuItem(s.name)
             .withSubtitle(s.region)
             .withIcon(Icons.settingsIcon(icon))
-            .withDetail { signal?.text }
+            .withSignal(signal)
             .onSelect { host in host.playRadio(s) }
     }
 }

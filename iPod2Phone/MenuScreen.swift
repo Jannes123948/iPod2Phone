@@ -24,6 +24,8 @@ struct MenuItem {
     var action: ((IPodViewController) -> Void)?
     /// Mitte halten / lange antippen (z. B. "Als Nächstes spielen").
     var holdAction: ((IPodViewController) -> Void)?
+    /// Empfang (Radio über den Pi): dünne Balken + dB rechts in der Zeile.
+    var signal: PiRadio.Signal?
 
     init(_ title: String) {
         self.title = title
@@ -40,6 +42,7 @@ struct MenuItem {
     func asDisabled() -> MenuItem { var c = self; c.enabled = false; c.accessory = .none; return c }
     func onSelect(_ a: @escaping (IPodViewController) -> Void) -> MenuItem { var c = self; c.action = a; return c }
     func onHold(_ a: @escaping (IPodViewController) -> Void) -> MenuItem { var c = self; c.holdAction = a; return c }
+    func withSignal(_ s: PiRadio.Signal?) -> MenuItem { var c = self; c.signal = s; return c }
 }
 
 /// Eine iPod-Liste mit farbigem Auswahlbalken.
@@ -334,6 +337,8 @@ final class MenuCell: UITableViewCell {
     private let playing = UIImageView(image: Icons.speakerSmall)
     private let check = UIImageView(image: Icons.checkImage)
     private let toggle = UISwitch()
+    private let bars = SignalBarsView()
+    private let dbLabel = UILabel()
     private let gradient = CAGradientLayer()
     private var current = false
     private var stripe = false
@@ -357,7 +362,8 @@ final class MenuCell: UITableViewCell {
         [chevron, cloud, playing, check].forEach { $0.contentMode = .scaleAspectFit }
         toggle.isUserInteractionEnabled = false
         toggle.transform = CGAffineTransform(scaleX: 0.8, y: 0.8)
-        [thumb, label, subLabel, detail, chevron, cloud, playing, check, toggle].forEach(contentView.addSubview)
+        dbLabel.textAlignment = .left
+        [thumb, label, subLabel, detail, chevron, cloud, playing, check, toggle, bars, dbLabel].forEach(contentView.addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -377,7 +383,16 @@ final class MenuCell: UITableViewCell {
         }
 
         label.text = item.title
+        // Lange Sendernamen lieber etwas kleiner als abgeschnitten.
+        label.adjustsFontSizeToFitWidth = item.signal != nil
+        label.minimumScaleFactor = 0.7
         subLabel.text = item.subtitle
+        if let s = item.signal {
+            bars.bars = s.bars
+            dbLabel.text = "\(PiRadio.format(s.db)) dB"
+        }
+        bars.isHidden = item.signal == nil
+        dbLabel.isHidden = item.signal == nil
         detail.text = item.detail?()
 
         artToken += 1
@@ -461,6 +476,8 @@ final class MenuCell: UITableViewCell {
         label.textColor = item.enabled ? fg : p.secondaryText
         subLabel.textColor = current ? UIColor(white: 1, alpha: 0.9) : p.secondaryText
         detail.textColor = current ? .white : p.secondaryText
+        bars.color = current ? .white : p.text
+        dbLabel.textColor = current ? UIColor(white: 1, alpha: 0.9) : p.secondaryText
         chevron.tintColor = current ? .white : p.chevron
         cloud.tintColor = current ? .white : p.secondaryText
         playing.tintColor = current ? .white : Palette.accent
@@ -527,6 +544,18 @@ final class MenuCell: UITableViewCell {
         if !cloud.isHidden {
             cloud.frame = CGRect(x: right - 20, y: (h - 14) / 2, width: 20, height: 14)
             right = cloud.frame.minX - 6
+        }
+        if !bars.isHidden {
+            // Wie in der SDR-Zentrale: kleine, dünne Balken, darunter der Wert.
+            dbLabel.font = UIFont.systemFont(ofSize: max(8, round(fontSize * 0.5)), weight: .medium)
+            let lw = ceil(dbLabel.sizeThatFits(CGSize(width: b.width, height: h)).width)
+            let bw: CGFloat = 13, bh: CGFloat = round(min(11, h * 0.3))
+            let colW = max(bw, lw)
+            let lh = ceil(dbLabel.font.lineHeight)
+            let top = round((h - bh - 2 - lh) / 2)
+            bars.frame = CGRect(x: right - colW + (colW - bw) / 2, y: top, width: bw, height: bh)
+            dbLabel.frame = CGRect(x: right - colW + (colW - lw) / 2, y: top + bh + 2, width: lw, height: lh)
+            right -= colW + 6
         }
         if let d = detail.text, !d.isEmpty {
             let w = min(b.width * 0.42, ceil(detail.sizeThatFits(CGSize(width: b.width, height: h)).width))

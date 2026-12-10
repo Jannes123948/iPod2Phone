@@ -96,6 +96,8 @@ final class NanoHomeScreen: ScreenView, UIScrollViewDelegate {
                 glyph: glyph(Icons.podcast), action: { $0.push(Menus.podcasts()) }),
             App(name: L("Hörbücher"), colors: (UIColor(r: 1.0, g: 0.72, b: 0.3), UIColor(r: 0.9, g: 0.45, b: 0.08)),
                 glyph: glyph(Icons.book), action: { $0.push(Menus.audiobooks()) }),
+            App(name: L("Wetter"), colors: (UIColor(r: 0.36, g: 0.68, b: 1.0), UIColor(r: 0.12, g: 0.38, b: 0.85)),
+                glyph: glyph(Icons.weather), action: { $0.push(WeatherScreen()) }),
             App(name: L("Uhr"), colors: (UIColor(white: 0.32, alpha: 1), UIColor(white: 0.08, alpha: 1)),
                 glyph: glyph(Icons.clock), action: { $0.push(ClockScreen()) }),
             App(name: L("Stoppuhr"), colors: (UIColor(r: 0.42, g: 0.75, b: 1.0), UIColor(r: 0.1, g: 0.42, b: 0.85)),

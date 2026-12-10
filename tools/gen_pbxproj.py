@@ -3,7 +3,7 @@ import sys, os
 root = sys.argv[1]
 srcs = ["AppDelegate", "Settings", "Theme", "Icons", "Player", "Library", "StatusBarView", "ClickWheelView",
         "MenuScreen", "NowPlayingScreen", "ArtworkSlideshowView", "Menus", "IPodViewController", "Screen", "CoverFlowScreen",
-        "Localization", "Extras", "Playlists", "Lyrics", "Holo", "Radio", "Nano", "PiRadio"]
+        "Localization", "Extras", "Playlists", "Lyrics", "Holo", "Radio", "Nano", "PiRadio", "Weather"]
 
 
 def fid(n): return "A1F0000000000000000%05d" % n
