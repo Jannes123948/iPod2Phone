@@ -34,7 +34,7 @@ enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
                                "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary", "lightCase", "lightScreen", "lightWheel",
-                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "keepScreenOn", "deviceModel", "holoBeams"]
+                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "keepScreenOn", "deviceModel", "holoBeams", "clockStyle"]
 
     static func registerDefaults() {
         defaults.register(defaults: [

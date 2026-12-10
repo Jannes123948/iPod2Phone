@@ -242,6 +242,11 @@ private let englishStrings: [String: String] = [
 
     // Extras
     "Uhr": "Clock",
+    "Analog": "Analog",
+    "Digital": "Digital",
+    "Analog + Digital": "Analog + Digital",
+    "Antippen: Analog / Digital": "Tap: analog / digital",
+    "Mitte: Analog / Digital": "Center: analog / digital",
     "Stoppuhr": "Stopwatch",
     "Blöcke": "Blocks",
     "Runde": "Lap",

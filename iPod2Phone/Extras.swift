@@ -3,26 +3,178 @@ import UIKit
 // MARK: - Uhr
 
 /// Große Uhr mit Datum.
+/// Uhr-Ansicht: Analog, Digital oder beides (wird in der Uhr umgeschaltet).
+enum ClockStyle: String, CaseIterable {
+    case analog, digital, both
+
+    var name: String {
+        switch self {
+        case .analog: return L("Analog")
+        case .digital: return L("Digital")
+        case .both: return L("Analog + Digital")
+        }
+    }
+
+    static var current: ClockStyle {
+        get { return ClockStyle(rawValue: UserDefaults.standard.string(forKey: "clockStyle") ?? "") ?? .digital }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "clockStyle") }
+    }
+}
+
+/// Zifferblatt mit Stunden-, Minuten- und (fließendem) Sekundenzeiger – nur CALayer.
+final class AnalogClockView: UIView {
+    private let face = CAShapeLayer()
+    private let minuteTicks = CAShapeLayer()
+    private let hourTicks = CAShapeLayer()
+    private let hourHand = CALayer()
+    private let minuteHand = CALayer()
+    private let secondHand = CALayer()
+    private let secondTail = CALayer()
+    private let hub = CALayer()
+    private let hubInner = CALayer()
+    private var numbers: [CATextLayer] = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        face.lineWidth = 2
+        minuteTicks.fillColor = nil
+        hourTicks.fillColor = nil
+        hourTicks.lineCap = .round
+        [face, minuteTicks, hourTicks].forEach { layer.addSublayer($0) }
+        numbers = (1...12).map { n in
+            let t = CATextLayer()
+            t.string = "\(n)"
+            t.alignmentMode = .center
+            t.contentsScale = UIScreen.main.scale
+            layer.addSublayer(t)
+            return t
+        }
+        for hand in [hourHand, minuteHand, secondHand, secondTail] {
+            hand.anchorPoint = CGPoint(x: 0.5, y: 1)
+            hand.actions = ["transform": NSNull(), "position": NSNull(), "bounds": NSNull()]
+        }
+        [hourHand, minuteHand, secondTail, secondHand, hub, hubInner].forEach { layer.addSublayer($0) }
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func applyPalette(_ p: ScreenPalette) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        face.strokeColor = p.text.withAlphaComponent(0.85).cgColor
+        face.fillColor = p.text.withAlphaComponent(0.04).cgColor
+        minuteTicks.strokeColor = p.secondaryText.cgColor
+        hourTicks.strokeColor = p.text.cgColor
+        numbers.forEach { $0.foregroundColor = p.text.cgColor }
+        hourHand.backgroundColor = p.text.cgColor
+        minuteHand.backgroundColor = p.text.cgColor
+        let accent = Palette.accent.cgColor
+        secondHand.backgroundColor = accent
+        secondTail.backgroundColor = accent
+        hub.backgroundColor = p.text.cgColor
+        hubInner.backgroundColor = accent
+        CATransaction.commit()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let side = min(bounds.width, bounds.height)
+        let r = side / 2
+        let c = CGPoint(x: bounds.midX, y: bounds.midY)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        face.lineWidth = max(1.5, side * 0.012)
+        face.path = UIBezierPath(ovalIn: CGRect(x: c.x - r, y: c.y - r, width: side, height: side)
+            .insetBy(dx: face.lineWidth / 2, dy: face.lineWidth / 2)).cgPath
+        let minor = UIBezierPath(), major = UIBezierPath()
+        for i in 0..<60 {
+            let a = CGFloat(i) / 60 * 2 * .pi
+            let isHour = i % 5 == 0
+            let outer = r * 0.93, inner = r * (isHour ? 0.80 : 0.88)
+            let path = isHour ? major : minor
+            path.move(to: CGPoint(x: c.x + sin(a) * inner, y: c.y - cos(a) * inner))
+            path.addLine(to: CGPoint(x: c.x + sin(a) * outer, y: c.y - cos(a) * outer))
+        }
+        minuteTicks.path = minor.cgPath
+        minuteTicks.lineWidth = max(1, side * 0.006)
+        hourTicks.path = major.cgPath
+        hourTicks.lineWidth = max(2, side * 0.018)
+        let fontSize = max(9, round(side * 0.085))
+        let font = UIFont.systemFont(ofSize: fontSize, weight: .medium)
+        for (i, t) in numbers.enumerated() {
+            let a = CGFloat(i + 1) / 12 * 2 * .pi
+            let d = r * 0.66
+            let h = ceil(font.lineHeight)
+            t.font = font
+            t.fontSize = fontSize
+            t.frame = CGRect(x: c.x + sin(a) * d - fontSize, y: c.y - cos(a) * d - h / 2, width: fontSize * 2, height: h)
+        }
+        func place(_ hand: CALayer, length: CGFloat, width: CGFloat) {
+            hand.transform = CATransform3DIdentity
+            hand.bounds = CGRect(x: 0, y: 0, width: width, height: length)
+            hand.position = c
+            hand.cornerRadius = width / 2
+        }
+        place(hourHand, length: r * 0.5, width: max(3, side * 0.035))
+        place(minuteHand, length: r * 0.75, width: max(2, side * 0.022))
+        place(secondHand, length: r * 0.85, width: max(1, side * 0.008))
+        place(secondTail, length: r * 0.18, width: max(1.5, side * 0.012))
+        let hs = max(6, side * 0.05)
+        hub.frame = CGRect(x: c.x - hs / 2, y: c.y - hs / 2, width: hs, height: hs)
+        hub.cornerRadius = hs / 2
+        let hi = hs * 0.5
+        hubInner.frame = CGRect(x: c.x - hi / 2, y: c.y - hi / 2, width: hi, height: hi)
+        hubInner.cornerRadius = hi / 2
+        CATransaction.commit()
+        update(Date())
+    }
+
+    /// Zeiger stellen (Sekundenzeiger fließend).
+    func update(_ date: Date) {
+        let cal = Calendar.current
+        let comps = cal.dateComponents([.hour, .minute, .second, .nanosecond], from: date)
+        let sec = Double(comps.second ?? 0) + Double(comps.nanosecond ?? 0) / 1e9
+        let min = Double(comps.minute ?? 0) + sec / 60
+        let hour = Double((comps.hour ?? 0) % 12) + min / 60
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        hourHand.transform = CATransform3DMakeRotation(CGFloat(hour / 12 * 2 * .pi), 0, 0, 1)
+        minuteHand.transform = CATransform3DMakeRotation(CGFloat(min / 60 * 2 * .pi), 0, 0, 1)
+        let s = CGFloat(sec / 60 * 2 * .pi)
+        secondHand.transform = CATransform3DMakeRotation(s, 0, 0, 1)
+        secondTail.transform = CATransform3DMakeRotation(s + .pi, 0, 0, 1)
+        CATransaction.commit()
+    }
+}
+
+/// Uhr: Analog, Digital oder beides. Mitte drücken bzw. Antippen wechselt die Ansicht.
 final class ClockScreen: ScreenView {
+    private let analog = AnalogClockView()
     private let timeLabel = UILabel()
     private let dateLabel = UILabel()
+    private let hintLabel = UILabel()
     private var timer: Timer?
+    private var link: CADisplayLink?
     private let timeFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss"
         return f
     }()
     private let dateFormatter = DateFormatter()
+    private var style = ClockStyle.current
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         showsToolbar = true
-        for label in [timeLabel, dateLabel] {
+        addSubview(analog)
+        for label in [timeLabel, dateLabel, hintLabel] {
             label.textAlignment = .center
             label.adjustsFontSizeToFitWidth = true
             label.minimumScaleFactor = 0.5
             addSubview(label)
         }
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         applyPalette()
         tick()
     }
@@ -32,19 +184,27 @@ final class ClockScreen: ScreenView {
     override var title: String { return L("Uhr") }
 
     override func willAppear() {
+        style = ClockStyle.current
+        applyStyle()
         tick()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.tick()
         }
+        startHands()
     }
 
     override func didDisappear() {
         timer?.invalidate()
         timer = nil
+        link?.invalidate()
+        link = nil
     }
 
-    deinit { timer?.invalidate() }
+    deinit {
+        timer?.invalidate()
+        link?.invalidate()
+    }
 
     override func applyPalette() {
         super.applyPalette()
@@ -52,6 +212,51 @@ final class ClockScreen: ScreenView {
         backgroundColor = p.background
         timeLabel.textColor = p.text
         dateLabel.textColor = p.secondaryText
+        hintLabel.textColor = p.secondaryText
+        analog.applyPalette(p)
+    }
+
+    // MARK: Ansicht wechseln
+
+    override func centerPressed() {
+        nextStyle()
+    }
+
+    @objc private func tapped() {
+        nextStyle()
+    }
+
+    private func nextStyle() {
+        let all = ClockStyle.allCases
+        style = all[((all.firstIndex(of: style) ?? 0) + 1) % all.count]
+        ClockStyle.current = style
+        host?.showToast(style.name)
+        UIView.transition(with: self, duration: 0.25, options: [.transitionCrossDissolve, .allowUserInteraction],
+                          animations: { self.applyStyle() }, completion: nil)
+    }
+
+    private func applyStyle() {
+        analog.isHidden = style == .digital
+        timeLabel.isHidden = style == .analog
+        hintLabel.text = Settings.deviceModel == .nano ? L("Antippen: Analog / Digital") : L("Mitte: Analog / Digital")
+        startHands()
+        setNeedsLayout()
+        layoutIfNeeded()
+    }
+
+    /// Fließender Sekundenzeiger nur, solange die Analog-Uhr zu sehen ist.
+    private func startHands() {
+        link?.invalidate()
+        link = nil
+        guard style != .digital, window != nil || timer != nil else { return }
+        let l = CADisplayLink(target: DisplayLinkProxy(self), selector: #selector(DisplayLinkProxy.step))
+        l.preferredFramesPerSecond = 30
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    fileprivate func stepHands() {
+        analog.update(Date())
     }
 
     private func tick() {
@@ -61,19 +266,45 @@ final class ClockScreen: ScreenView {
         dateFormatter.dateStyle = .full
         dateFormatter.timeStyle = .none
         dateLabel.text = dateFormatter.string(from: now)
+        if link == nil { analog.update(now) }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let c = contentRect
-        let size = max(24, round(c.height * 0.24))
-        timeLabel.font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .light)
-        dateLabel.font = UIFont.systemFont(ofSize: max(12, round(size * 0.3)))
-        let th = ceil(timeLabel.font.lineHeight), dh = ceil(dateLabel.font.lineHeight)
-        let y = c.minY + (c.height - th - dh) / 2
-        timeLabel.frame = CGRect(x: c.minX + 10, y: y, width: c.width - 20, height: th)
-        dateLabel.frame = CGRect(x: c.minX + 10, y: y + th, width: c.width - 20, height: dh)
+        hintLabel.font = UIFont.systemFont(ofSize: max(10, round(c.height * 0.035)))
+        let hh = ceil(hintLabel.font.lineHeight)
+        hintLabel.frame = CGRect(x: c.minX + 10, y: c.maxY - hh - round(c.height * 0.03), width: c.width - 20, height: hh)
+        let area = CGRect(x: c.minX, y: c.minY, width: c.width, height: hintLabel.frame.minY - c.minY)
+
+        let size: CGFloat
+        switch style {
+        case .digital: size = max(24, round(c.height * 0.24))
+        case .both: size = max(18, round(c.height * 0.11))
+        case .analog: size = 0
+        }
+        timeLabel.font = UIFont.monospacedDigitSystemFont(ofSize: max(12, size), weight: .light)
+        dateLabel.font = UIFont.systemFont(ofSize: max(12, round(c.height * (style == .digital ? 0.072 : 0.05))))
+        let th = style == .analog ? 0 : ceil(timeLabel.font.lineHeight)
+        let dh = ceil(dateLabel.font.lineHeight)
+        let gap = round(c.height * 0.03)
+        let dial = style == .digital ? 0 : max(60, min(area.width * 0.8, area.height - th - dh - gap * 3))
+        let total = dial + (dial > 0 ? gap : 0) + th + dh
+        var y = area.minY + max(gap, (area.height - total) / 2)
+        if dial > 0 {
+            analog.frame = CGRect(x: round(c.midX - dial / 2), y: round(y), width: dial, height: dial)
+            y += dial + gap
+        }
+        timeLabel.frame = CGRect(x: c.minX + 10, y: y, width: c.width - 20, height: th); y += th
+        dateLabel.frame = CGRect(x: c.minX + 10, y: y, width: c.width - 20, height: dh)
     }
+}
+
+/// Hält den Bildschirm nicht fest (CADisplayLink hält sein Ziel stark).
+private final class DisplayLinkProxy: NSObject {
+    weak var target: ClockScreen?
+    init(_ target: ClockScreen) { self.target = target }
+    @objc func step() { target?.stepHands() }
 }
 
 // MARK: - Stoppuhr
