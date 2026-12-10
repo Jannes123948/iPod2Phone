@@ -2,6 +2,13 @@
 
 Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
 
+## 0.0.9
+- Neu: Radio über den Raspberry Pi mit SDR-Stick – DAB+ und UKW mit Suchlauf, Sender nach Signal sortiert,
+  DAB+-Kanäle (z. B. 9D)
+- Neu: Signalstärke als Balken + dB in den Listen und live beim Hören
+- Neu: Pi wählbar (Jannes-Pi / Lars-Pi / eigene Adresse), PIN im Schlüsselbund
+- Radio-Menü: Internetradio, DAB+, UKW, Raspberry Pi
+
 ## 0.0.8.1
 - Neu: Holo-Strahlen abschaltbar (Darstellung → Holo-Strahlen)
 - iPod nano: kleinere Statusleiste, Symbole liegen nicht mehr über der Uhrzeit

@@ -30,6 +30,8 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
   beide auch im Stil „Holo“
 - **Radio**: NDR 1 Welle Nord (Lübeck), Ostseewelle, NDR 90,3 und eigene Sender per Stream-Adresse; laufender Titel aus
   dem Stream, ⏮/⏭ wechseln den Sender
+- **DAB+ und UKW über den Raspberry Pi** mit SDR-Stick (SDR-Zentrale): Suchlauf, Sender und DAB+-Kanäle nach Signal
+  sortiert, **Signalstärke als Balken + dB**, Lauftext; Pi wählbar (Jannes-Pi / Lars-Pi / eigene Adresse)
 - **Zuletzt hinzugefügt** (Hauptmenü): neueste Alben/Titel zuerst, mit Datum („Heute“, „Gestern“, „Vor 3 Tagen“, …)
 - **Stil „Holo“**: der normale iPod flach in 2D als durchsichtiges, leuchtendes Hologramm (Umriss, Glaskante,
   Zeilenraster, Abtastlinie, Lichtstrahlen von unten); Hintergrund- und Holo-Farbe wählbar, Animation abschaltbar
