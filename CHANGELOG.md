@@ -2,6 +2,10 @@
 
 Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
 
+## 0.0.8.1
+- Neu: Holo-Strahlen abschaltbar (Darstellung → Holo-Strahlen)
+- iPod nano: kleinere Statusleiste, Symbole liegen nicht mehr über der Uhrzeit
+
 ## 0.0.8
 **Neu**
 - Modell **iPod nano (7. Generation)**: Touchscreen in Glasfront mit Alu-Rahmen, Startbildschirm mit runden Symbolen
