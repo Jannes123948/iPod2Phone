@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -29,6 +29,9 @@ Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
   - Runner `macos-15`, wählt das **neueste** `/Applications/Xcode_16.*.app` (`sort -t. -k2 -n | tail -n1`) – Xcode 16.0 schlug fehl („iOS 18.0 Platform Not Installed“).
   - `xcodebuild … CODE_SIGNING_ALLOWED=NO`, danach Test, ob `build/Release-iphoneos/iPod2Phone.app/iPod2Phone` existiert (kein `|| true` verschlucken!).
   - Packt `Payload/` → `iPod2Phone.ipa`, lädt Artefakt hoch, bei Tag: `gh release create`.
+- **Changelog bei jedem Release (Wunsch des Nutzers):** vor dem Tag `docs/releases/vX.Y.Z.md` schreiben (Neu / Geändert /
+  Behoben / Bekannte Punkte + vollständige **Funktionsübersicht** + Installation) und `CHANGELOG.md` oben ergänzen.
+  Der Workflow nimmt die Datei als Release-Text (`--notes-file`), fehlt sie, gibt es nur den Standardsatz.
 - **Release-Ablauf:** Version in `tools/gen_pbxproj.py` erhöhen (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) → Projekt neu generieren → committen → push `main` → CI grün abwarten (`gh run watch`) → `git tag vX.Y.Z && git push origin vX.Y.Z` → Release prüfen (`gh release view`).
 - Versionierung: 0.0.1, 0.0.2, … (Nutzer gibt die Nummer vor).
 - Git-Identität im Repo: `user.name = Jannes123948`, E-Mail = GitHub-**noreply**-Adresse (niemals die private Mail verwenden).
@@ -172,3 +175,5 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.0.7** – Holo neu: normaler iPod flach in 2D als durchsichtiges Hologramm (Box/Strahlen/Holo-Quelle entfernt),
   Hauptmenü „Zuletzt hinzugefügt“ mit Datum, Verhalten → „Bildschirm anlassen“, flüssigeres Scrollen (Listen-Cover im
   Hintergrund, bis 120 Hz).
+- **0.0.8** – Modell iPod nano (7G: Touchscreen, Home-Taste, Symbole), Internetradio (NDR 1 Welle Nord Lübeck,
+  Ostseewelle, NDR 90,3, eigene Sender), Holo mit Lichtstrahlen für beide Modelle, Absturz-Fix (Speicher beim Cover-Laden).

@@ -1,0 +1,63 @@
+# Changelog
+
+Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
+
+## 0.0.8
+**Neu**
+- Modell **iPod nano (7. Generation)**: Touchscreen in Glasfront mit Alu-Rahmen, Startbildschirm mit runden Symbolen
+  (seitenweise), Home-Taste (drücken = Start, halten = Sperre), Wiedergabe mit Tasten ⏮ ⏯ ⏭, Fortschritt/Lautstärke
+  per Finger, Blöcke-Schläger per Finger
+- **Internetradio** bei allen Modellen: NDR 1 Welle Nord (Lübeck), Ostseewelle, NDR 90,3, eigene Sender per
+  Stream-Adresse; Titel aus dem Stream, ⏮/⏭ wechseln den Sender, Kontrollzentrum
+- **Holo** mit Lichtkegel und Strahlen aus der Unterkante; Holo für beide Modelle (Modell und Stil getrennt wählbar)
+
+**Behoben**
+- Absturz nach ca. 1,5 Minuten Scrollen (Speichermangel durch Cover-Laden im Hintergrund, seit 0.0.7)
+
+## 0.0.7
+- Holo neu: normaler iPod flach in 2D als durchsichtiges Hologramm (Projektor-Box, Strahlen und Holo-Quelle entfernt)
+- Hauptmenü „Zuletzt hinzugefügt“ mit Datum
+- Verhalten → „Bildschirm anlassen“
+- Flüssigeres Scrollen: Listen-Cover im Hintergrund, bis 120 Hz auf ProMotion-iPhones
+
+## 0.0.6.2
+- Holo neu: kleine Projektor-Box unten (oder Strahl aus dem iPhone), Rad und Bildschirm werden projiziert,
+  Einstellung Holo-Quelle
+
+## 0.0.6.1
+- Musik endet, wenn die App beendet wird (app-eigener Player, Hintergrund-Audio)
+
+## 0.0.6
+- Liedtext aus dem Internet (LRCLIB), mitlaufend mit hervorgehobener Zeile, abschaltbar
+- Stil „Holo“ (Bildschirm als Projektion, Hintergrund- und Strahlfarbe wählbar)
+
+## 0.0.5.2
+- Cover Flow flüssiger (Spiegelung fest im Bild, Cover im Hintergrund laden), mehr Abstand
+
+## 0.0.5.1
+- Rad: nur Kreisbewegung auf dem Ring zählt; blauer Auswahlbalken bleibt beim schnellen Scrollen sichtbar;
+  Buchstaben-Einblendung kleiner und rechts
+
+## 0.0.5
+- Neue Repo-Bilder, fließender Cover Flow, Wiedergabe per Antippen nur über das Cover im Hauptmenü,
+  strengere Rad-Tasten, Wiederholen „Eins“, Lichteffekt-Untermenü
+
+## 0.0.4
+- Cover Flow wie iPod classic (Cover umdrehen → Titelliste), eigene Wiedergabelisten + On-The-Go,
+  Mitte halten = Optionen, Lade-Blitz + Akku-Anzeige, Kantenglättung, Absturz-Absicherung
+
+## 0.0.3.1
+- MENU-Doppeldruck wird nachgeholt, Rad klickt nur bei echter Bewegung, reine Cloud-Listen ausgeblendet
+
+## 0.0.3
+- Lichteffekt beim Bewegen, Buchstaben-Schnellsprung, intelligente Listen, Podcasts/Hörbücher, Als Nächstes spielen,
+  Deutsch/Englisch, Extras (Uhr, Stoppuhr, Blöcke), Tastensperre, Sterne-Bewertung
+
+## 0.0.2.5
+- Fehlerbehebungen: Sortieren, Zufall nach „Zufällig wiedergeben“, Z–A-Warteschlange, Lautstärkebalken, Restzeit > 1 h
+
+## 0.0.2
+- Dunkler Menü-Look, Toolbar, Cover/Untertitel in Listen, Cover Flow, neue Wiedergabe-Ansicht, Einstellungen mit Icons
+
+## 0.0.1
+- Grundgerüst: iPod-classic-Design, Click Wheel, Menüs, Wiedergabe, Release über CI

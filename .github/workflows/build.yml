@@ -58,6 +58,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa \
-            --title "iPod2Phone $GITHUB_REF_NAME" \
-            --notes "Unsignierte IPA für iOS 12+. Installation z. B. mit Sideloadly oder AltStore (signiert mit deiner Apple-ID)."
+          # Release-Notizen (Changelog + Funktionsübersicht) aus docs/releases/<tag>.md, sonst Standardtext.
+          NOTES="docs/releases/$GITHUB_REF_NAME.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa \
+              --title "iPod2Phone $GITHUB_REF_NAME" --notes-file "$NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa \
+              --title "iPod2Phone $GITHUB_REF_NAME" \
+              --notes "Unsignierte IPA für iOS 12+. Installation z. B. mit Sideloadly oder AltStore (signiert mit deiner Apple-ID)."
+          fi
