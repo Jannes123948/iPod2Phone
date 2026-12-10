@@ -170,6 +170,8 @@ final class HoloStage {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         all.forEach { $0.isHidden = !active }
+        // Lichtstrahlen von unten abschaltbar (Darstellung → Holo-Strahlen).
+        [beam, rays, source].forEach { $0.isHidden = !active || !Settings.holoBeams }
         backdrop.colors = [bg.adjusted(0.07).cgColor, bg.cgColor, bg.adjusted(-0.03).cgColor]
         backdrop.locations = [0, 0.6, 1]
         halo.colors = [c.withAlphaComponent(lightBackground ? 0.22 : 0.20).cgColor, c.withAlphaComponent(0).cgColor]

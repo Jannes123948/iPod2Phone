@@ -34,7 +34,7 @@ enum Settings {
     private static let defaults = UserDefaults.standard
     private static let keys = ["clickSound", "haptics", "deviceColor", "wheelColor", "accentColor",
                                "caseFinish", "screenStyle", "hideCloud", "albumsCoverFlow", "motionLight", "language", "batteryStyle", "edgeSmoothing", "playlistsLibrary", "lightCase", "lightScreen", "lightWheel",
-                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "keepScreenOn", "deviceModel"]
+                               "onlineLyrics", "deviceStyle", "holoBackground", "holoBeam", "holoAnimation", "keepScreenOn", "deviceModel", "holoBeams"]
 
     static func registerDefaults() {
         defaults.register(defaults: [
@@ -61,7 +61,8 @@ enum Settings {
             "deviceModel": DeviceModel.classic.rawValue,
             "holoBackground": HoloBackground.black.rawValue,
             "holoBeam": HoloBeam.cyan.rawValue,
-            "holoAnimation": true
+            "holoAnimation": true,
+            "holoBeams": true
         ])
     }
 
@@ -168,6 +169,12 @@ enum Settings {
     static var holoBeam: HoloBeam {
         get { return value("holoBeam", HoloBeam.cyan) }
         set { defaults.set(newValue.rawValue, forKey: "holoBeam") }
+    }
+
+    /// Holo: Lichtkegel mit Strahlen aus der Unterkante.
+    static var holoBeams: Bool {
+        get { return bool("holoBeams") }
+        set { defaults.set(newValue, forKey: "holoBeams") }
     }
 
     /// Schweben, Flackern und Abtastlinie der Projektion.

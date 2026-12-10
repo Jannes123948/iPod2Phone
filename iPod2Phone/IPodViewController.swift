@@ -410,7 +410,8 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         if holoStyle {
             let m = round(W * 0.07)
             let caseTop = max(safe.top, 20) + 6
-            let caseBottom = H - max(safe.bottom, 10) - round(H * 0.08)
+            // Mit Lichtstrahlen unten Platz für den Kegel, ohne darf der iPod größer sein.
+            let caseBottom = H - max(safe.bottom, 10) - (Settings.holoBeams ? round(H * 0.08) : 6)
             device = CGRect(x: m, y: caseTop, width: W - 2 * m, height: caseBottom - caseTop)
             sideMargin = round(device.width * 0.055)
             top = device.minY + sideMargin
@@ -467,7 +468,9 @@ final class IPodViewController: UIViewController, UIGestureRecognizerDelegate {
         CATransaction.setDisableActions(true)
         glare.frame = screen.frame
         CATransaction.commit()
-        let barH = max(20, round(screen.bounds.height * 0.064))
+        // nano: hoher, schmaler Bildschirm → Statusleiste nach der Breite bemessen (sonst zu dick, Symbole zu groß).
+        let barH = nano ? max(18, round(min(screen.bounds.width * 0.068, screen.bounds.height * 0.045)))
+                        : max(20, round(screen.bounds.height * 0.064))
         statusBar.frame = CGRect(x: 0, y: 0, width: screen.bounds.width, height: barH)
         content.frame = CGRect(x: 0, y: barH, width: screen.bounds.width, height: screen.bounds.height - barH)
         if !animating {

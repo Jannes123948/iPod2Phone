@@ -89,8 +89,10 @@ final class StatusBarView: UIView {
         if radio.isActive {
             stateView.image = radio.isPlaying ? StatusBarView.playImage : StatusBarView.pauseImage
             stateView.isHidden = false
+            setNeedsLayout()
             return
         }
+        defer { setNeedsLayout() }
         switch Player.shared.mp.playbackState {
         case .playing, .seekingForward, .seekingBackward:
             stateView.image = StatusBarView.playImage
@@ -130,33 +132,44 @@ final class StatusBarView: UIView {
         separator.frame = CGRect(x: 0, y: h - 0.5, width: w, height: 0.5)
         CATransaction.commit()
 
-        titleLabel.font = UIFont.systemFont(ofSize: round(h * 0.62), weight: .regular)
-        timeLabel.font = UIFont.monospacedDigitSystemFont(ofSize: round(h * 0.62), weight: .regular)
-
-        let pad = round(h * 0.45)
-        let timeW = h * 2.6
-        timeLabel.frame = CGRect(x: (w - timeW) / 2, y: 0, width: timeW, height: h)
-        titleLabel.frame = CGRect(x: pad, y: 0, width: timeLabel.frame.minX - pad - 4, height: h)
+        titleLabel.font = UIFont.systemFont(ofSize: round(h * 0.6), weight: .regular)
+        timeLabel.font = UIFont.monospacedDigitSystemFont(ofSize: round(h * 0.6), weight: .regular)
+        let pad = round(h * 0.4)
 
         // Von rechts nach links: Akku-Symbol, Prozent, Play/Pause, Lautsprecher, Schloss.
         var right = w - pad
-        let bw = h * 1.1, bh = h * 0.48
+        let bw = round(h * 0.95), bh = round(h * 0.42)
         if !battery.isHidden {
-            battery.frame = CGRect(x: right - bw, y: (h - bh) / 2, width: bw, height: bh)
-            right = battery.frame.minX - h * 0.25
+            battery.frame = CGRect(x: right - bw, y: round((h - bh) / 2), width: bw, height: bh)
+            right = battery.frame.minX - round(h * 0.22)
         }
         if !percentLabel.isHidden {
-            percentLabel.font = UIFont.monospacedDigitSystemFont(ofSize: round(h * 0.52), weight: .regular)
+            percentLabel.font = UIFont.monospacedDigitSystemFont(ofSize: round(h * 0.5), weight: .regular)
             let pw = ceil(percentLabel.sizeThatFits(CGSize(width: w, height: h)).width)
             percentLabel.frame = CGRect(x: right - pw, y: 0, width: pw, height: h)
-            right = percentLabel.frame.minX - h * 0.25
+            right = percentLabel.frame.minX - round(h * 0.22)
         }
-        let icon = h * 0.45
-        stateView.frame = CGRect(x: right - icon - h * 0.2, y: (h - icon) / 2, width: icon, height: icon)
-        speakerView.frame = CGRect(x: stateView.frame.minX - icon - h * 0.4, y: (h - icon) / 2, width: icon, height: icon)
-        let lockH = h * 0.55
-        lockView.frame = CGRect(x: speakerView.frame.minX - lockH * 0.8 - h * 0.4, y: (h - lockH) / 2,
-                                width: lockH * 0.8, height: lockH)
+        let icon = round(h * 0.4)
+        var iconsLeft = right
+        if !stateView.isHidden {
+            stateView.frame = CGRect(x: right - icon, y: round((h - icon) / 2), width: icon, height: icon)
+            iconsLeft = stateView.frame.minX
+        }
+        speakerView.frame = CGRect(x: iconsLeft - icon - round(h * 0.3), y: round((h - icon) / 2), width: icon, height: icon)
+        iconsLeft = speakerView.frame.minX
+        if !lockView.isHidden {
+            let lockH = round(h * 0.5)
+            lockView.frame = CGRect(x: iconsLeft - lockH * 0.8 - round(h * 0.3), y: round((h - lockH) / 2),
+                                    width: lockH * 0.8, height: lockH)
+            iconsLeft = lockView.frame.minX
+        }
+
+        // Uhr in der Mitte – reicht der Platz nicht (schmaler Bildschirm), rückt sie links neben die Symbole.
+        let timeW = ceil(timeLabel.sizeThatFits(CGSize(width: w, height: h)).width) + 4
+        var timeX = round((w - timeW) / 2)
+        timeX = min(timeX, iconsLeft - round(h * 0.3) - timeW)
+        timeLabel.frame = CGRect(x: timeX, y: 0, width: timeW, height: h)
+        titleLabel.frame = CGRect(x: pad, y: 0, width: max(0, timeX - pad - 4), height: h)
     }
 }
 

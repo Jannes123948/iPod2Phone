@@ -439,6 +439,13 @@ enum Menus {
                         .withDetail { Settings.holoBeam.name }
                         .onSelect { $0.push(choice(title: L("Holo-Farbe"), options: HoloBeam.allCases, name: { $0.name },
                                                    get: { Settings.holoBeam }, set: { Settings.holoBeam = $0 })) },
+                    MenuItem(L("Holo-Strahlen"))
+                        .withIcon(Icons.settingsIcon(Icons.sun))
+                        .withAccessory(.toggle({ Settings.holoBeams }))
+                        .onSelect { host in
+                            Settings.holoBeams.toggle()
+                            host.applyTheme()
+                        },
                     MenuItem(L("Holo-Animation"))
                         .withIcon(Icons.settingsIcon(Icons.sun))
                         .withAccessory(.toggle({ Settings.holoAnimation }))
