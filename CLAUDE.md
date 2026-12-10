@@ -69,7 +69,9 @@ python tools/gen_pbxproj.py .
 | `Localization.swift` | `Language` (Auto/Deutsch/English), `L("deutscher Text")` → Englisch aus Tabelle (deutscher Text = Schlüssel; neue Texte dort eintragen) |
 | `Playlists.swift` | Eigene Wiedergabelisten `CustomPlaylists` (UserDefaults `customPlaylists`, Persistent-IDs, „On-The-Go“ immer vorhanden) + `Menus.actions` (Optionen beim Mitte-Halten), `addToPlaylist`, `playlistOptions` |
 | `Lyrics.swift` | `LyricsService`: Liedtext aus Mediathek → Cache-Ordner `Caches/Lyrics/<id>.json` → LRCLIB (`lrclib.net/api/get`, dann `/api/search`, Dauer ±3 s, mitlaufend bevorzugt); `Lyrics.lines` parst LRC |
-| `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `HoloBackground` (8), `HoloBeam` (8 = „Holo-Farbe“, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Halo, Gehäuse-Umriss mit Glaskante, Raster + Abtastlinie über dem ganzen iPod, gemeinsames Schweben/Flackern) |
+| `Holo.swift` | `DeviceStyle` (Klassisch/Holo), `DeviceModel` (iPod classic/iPod nano), `HoloBackground` (8), `HoloBeam` (8 = „Holo-Farbe“, inkl. Systemfarbe), `HoloStage` (nur CALayer: Hintergrund, Halo, Gehäuse-Umriss mit Glaskante, Raster + Abtastlinie über dem ganzen iPod, gemeinsames Schweben/Flackern) |
+| `Radio.swift` | `RadioStation`/`RadioStations` (feste Sender NDR 1 Welle Nord Lübeck, Ostseewelle, NDR 90,3 + eigene in UserDefaults `radioStations`), `RadioPlayer` (AVPlayer, ICY-Titel über `AVPlayerItemMetadataOutput`, Kontrollzentrum + `MPRemoteCommandCenter`, Notification `.radioChanged`), `RadioScreen`, `Menus.radio()`, `askForStation` |
+| `Nano.swift` | iPod nano 7G: `NanoHomeScreen` (runde Symbole, 2 Spalten, seitenweise), `NanoIconView`, `NanoHomeButton` (Drücken = Start, 1 s halten = Sperre, Holo-Variante) |
 | `Extras.swift` | `ClockScreen`, `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
 
 Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.onHold` (+ langes Antippen) → `Menus.queueNext` /
@@ -77,7 +79,7 @@ Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.
 `showToast(_:)`; `rebuild(path:)` baut die Navigation neu (Sprachwechsel, Zurücksetzen); Buchstaben-Schnellsprung in sortierbaren
 `MenuScreen`s (>40 Einträge, schnelles Drehen); `MotionLight` (CoreMotion) in `Theme.swift` für den Lichteffekt.
 
-Einstellungen → **Darstellung**: Stil (Klassisch/Holo; bei Holo zusätzlich Holo-Hintergrund, Holo-Farbe, Holo-Animation), Gerätefarbe, Radfarbe, Systemfarbe, Gehäuse, Bildschirm (Auto/Hell/Dunkel), Alben anzeigen als. Änderungen rufen `host.applyTheme()` auf und sind sofort sichtbar.
+Einstellungen → **Darstellung**: Modell (iPod classic/iPod nano), Stil (Klassisch/Holo, gilt für beide Modelle; bei Holo zusätzlich Holo-Hintergrund, Holo-Farbe, Holo-Animation), Gerätefarbe, Radfarbe, Systemfarbe, Gehäuse, Bildschirm (Auto/Hell/Dunkel), Alben anzeigen als. Änderungen rufen `host.applyTheme()` auf und sind sofort sichtbar.
 
 ## Haptik / Vibration (`Feedback` in `Settings.swift`)
 
@@ -129,7 +131,16 @@ Modell per `uname` (`iPhoneX,Y`):
 - Hauptmenü „Zuletzt hinzugefügt“ (`Menus.recentlyAdded`, `Library.recentlyAddedGroups` nach Album gruppiert,
   `Library.addedText` = Heute/Gestern/Vor N Tagen/Datum). Verhalten → „Bildschirm anlassen“ (`Settings.keepScreenOn` →
   `isIdleTimerDisabled`, angewendet in `applyTheme` und `appBecameActive`).
-- Performance: Listen-Cover laden im Hintergrund (`ArtworkCache.cached` / `listQueue`, Token je Zelle), `MenuCell.setCurrent`
+- Modell nano (`Settings.deviceModel`): Root = `NanoHomeScreen` statt `Menus.main` (`makeRoot`; Wechsel → `applyTheme`
+  baut die Navigation neu). Kein Rad (Radfarbe ausgeblendet), Glasfront `nanoFront` im Alu-Rahmen, Home-Taste → `goHome()`.
+  Touch-Ersatz fürs Rad: Tasten ⏮⏯⏭ + Slider ziehen in `NowPlayingScreen`, Cover antippen = Seite, Blöcke-Schläger ziehen.
+  Holo + nano: gleicher Umriss/Lichtkegel, Home-Taste leuchtet (`setHologram`), schwebt mit (`HoloStage.install(parts:)`).
+- Radio und Musik schließen sich aus (`Player.play/togglePlay` → `RadioPlayer.stop()`); bei aktivem Radio steuern ⏯/⏭/⏮
+  das Radio (⏭/⏮ = Sender), `showNowPlaying()` zeigt dann `RadioScreen`. `NSAllowsArbitraryLoadsForMedia` für HTTP-Streams
+  (z. B. später Raspberry Pi mit SDR-Stick als eigener Sender – noch offen).
+- Holo: Lichtkegel + 9 Strahlen von der Unterkante (`HoloStage` `beam`/`rays`/`source`), iPod dafür kleiner (Platz unten 8 % H).
+- Performance: Listen-Cover laden im Hintergrund (`ArtworkCache.cached` / `listQueue` mit `autoreleaseFrequency: .workItem`, `autoreleasepool` beim Verkleinern,
+  `DispatchWorkItem` je Zelle wird beim Neubelegen abgebrochen – ohne das stürzte 0.0.7 nach ~1,5 min Scrollen ab), `MenuCell.setCurrent`
   ändert nur Farben; `CADisableMinimumFrameDurationOnPhone` + `CADisplayLink.preferMaxFrameRate()` (bis 120 Hz).
 - Statusleiste: Lade-Blitz, `Settings.batteryStyle` (Symbol / Symbol + Prozent / Prozent / Aus); `Settings.edgeSmoothing`
   (`allowsEdgeAntialiasing` auf gekippten Covern).

@@ -26,9 +26,13 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
   Spulen, Lautstärke, Liedtext (aus der Datei oder aus dem Internet über [LRCLIB](https://lrclib.net), wenn vorhanden
   mitlaufend mit hervorgehobener Zeile; abschaltbar unter Verhalten)
 - **Extras**: Uhr, Stoppuhr (mit Runden), Spiel „Blöcke“ (Ball und Schläger, Rad steuert)
+- **Modell iPod classic oder iPod nano** (7. Generation: Touchscreen, Home-Taste, Startbildschirm mit Symbolen);
+  beide auch im Stil „Holo“
+- **Radio**: NDR 1 Welle Nord (Lübeck), Ostseewelle, NDR 90,3 und eigene Sender per Stream-Adresse; laufender Titel aus
+  dem Stream, ⏮/⏭ wechseln den Sender
 - **Zuletzt hinzugefügt** (Hauptmenü): neueste Alben/Titel zuerst, mit Datum („Heute“, „Gestern“, „Vor 3 Tagen“, …)
 - **Stil „Holo“**: der normale iPod flach in 2D als durchsichtiges, leuchtendes Hologramm (Umriss, Glaskante,
-  Zeilenraster, Abtastlinie); Hintergrund- und Holo-Farbe wählbar, Animation abschaltbar
+  Zeilenraster, Abtastlinie, Lichtstrahlen von unten); Hintergrund- und Holo-Farbe wählbar, Animation abschaltbar
 - **Bildschirm anlassen** (Verhalten): keine automatische Sperre, solange die App offen ist
 - Einstellungen: Musikquelle, Cloud-Titel ausblenden, Verhalten, Darstellung (Stil, Farben, Gehäuse, Lichteffekt beim
   Bewegen des iPhones, Kantenglättung, Bildschirm hell/dunkel, Akku in der Statusleiste, Alben als Cover Flow/Liste),
