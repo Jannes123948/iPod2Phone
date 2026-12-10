@@ -17,5 +17,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     /// Beim Beenden (z. B. aus dem App-Umschalter gewischt) endet auch die Musik.
     func applicationWillTerminate(_ application: UIApplication) {
         Player.shared.stop()
+        RadioPlayer.shared.stop()   // gibt auch den Stick am Pi zurück (wenn die Zeit reicht)
     }
 }

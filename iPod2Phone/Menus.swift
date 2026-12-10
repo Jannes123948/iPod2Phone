@@ -369,6 +369,10 @@ enum Menus {
                 MenuItem(L("Darstellung"))
                     .withIcon(Icons.settingsIcon(Icons.palette))
                     .onSelect { $0.push(appearance()) },
+                MenuItem("Raspberry Pi")
+                    .withIcon(Icons.settingsIcon(Icons.radio))
+                    .withDetail { PiRadio.hostName }
+                    .onSelect { $0.push(piSettings()) },
                 MenuItem(L("Sprache"))
                     .withIcon(Icons.settingsIcon(Icons.globe))
                     .withDetail { Settings.language.name }

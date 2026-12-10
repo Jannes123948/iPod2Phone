@@ -10,6 +10,14 @@ struct RadioStation: Codable, Equatable {
     var name: String
     var url: String
     var region: String?
+    /// nil = Internetradio; `pi-dab` / `pi-ukw` = über den Raspberry Pi mit SDR-Stick (siehe `PiRadio`).
+    var source: String? = nil
+    /// DAB+: Kanal (z. B. "9D") und Sender-ID (z. B. "0x14e6"); UKW: Frequenz in MHz.
+    var kanal: String? = nil
+    var sid: String? = nil
+    var mhz: Double? = nil
+    /// Name, wie ihn die SDR-Zentrale kennt (DAB+-Label).
+    var dabName: String? = nil
 }
 
 /// Feste Sender + eigene (UserDefaults `radioStations`). Eigene Sender können auch ein Stream aus dem
@@ -17,11 +25,11 @@ struct RadioStation: Codable, Equatable {
 enum RadioStations {
     static let builtIn: [RadioStation] = [
         RadioStation(id: "ndr1wellenord-luebeck", name: "NDR 1 Welle Nord",
-                     url: "https://icecast.ndr.de/ndr/ndr1wellenord/luebeck/mp3/128/stream.mp3", region: "Lübeck"),
+                     url: "https://icecast.ndr.de/ndr/ndr1wellenord/luebeck/mp3/128/stream.mp3", region: "Lübeck · Internet"),
         RadioStation(id: "ostseewelle", name: "Ostseewelle",
-                     url: "https://addrad.io/4454pjf", region: "Hit-Radio"),
+                     url: "https://addrad.io/4454pjf", region: "Internet"),
         RadioStation(id: "ndr903", name: "NDR 90,3",
-                     url: "https://icecast.ndr.de/ndr/ndr903/hamburg/mp3/128/stream.mp3", region: "Hamburg")
+                     url: "https://icecast.ndr.de/ndr/ndr903/hamburg/mp3/128/stream.mp3", region: "Hamburg · Internet")
     ]
 
     private static let key = "radioStations"
@@ -39,7 +47,18 @@ enum RadioStations {
         }
     }
 
+    /// Internetsender: feste + eigene.
     static var all: [RadioStation] { return builtIn + custom }
+
+    /// Liste, in der ⏮/⏭ blättern: die des laufenden Senders (Internet, DAB+ oder UKW).
+    static func neighbours(of s: RadioStation?) -> [RadioStation] {
+        guard let s = s, s.isPi else { return all }
+        if s.source == RadioStation.piUKW {
+            return PiRadio.lastStations?.fm.map { $0.station } ?? [s]
+        }
+        let dab = PiRadio.lastStations?.dabByStrength.map { $0.station } ?? []
+        return dab.isEmpty ? PiRadio.stations : dab
+    }
 
     static func isCustom(_ s: RadioStation) -> Bool {
         return custom.contains { $0.id == s.id }
@@ -80,8 +99,16 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     /// Zuletzt gewählter Sender (nil = Radio aus; dann steuern Rad und Kontrollzentrum wieder die Musik).
     private(set) var station: RadioStation?
     private(set) var state: State = .stopped
-    /// Aktueller Titel aus dem Stream (ICY "StreamTitle"), falls der Sender ihn mitschickt.
+    /// Aktueller Titel aus dem Stream (ICY "StreamTitle") bzw. Lauftext/Radiotext vom Pi.
     private(set) var streamTitle: String?
+    /// Fehlermeldung, wenn `state == .failed` (z. B. "Falsche PIN").
+    private(set) var errorText: String?
+    /// Pi-Sender: Signalstärke live (alle 3 s von der SDR-Zentrale).
+    private(set) var signal: PiRadio.Signal?
+    /// Der Stick am Pi ist gerade für uns auf Radio geschaltet (beim Beenden zurückgeben).
+    private var holdsPiStick = false
+    private var infoTimer: Timer?
+    private var playToken = 0
 
     private var player: AVPlayer?
     private var statusObservation: NSKeyValueObservation?
@@ -96,13 +123,44 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     }
 
     func play(_ s: RadioStation) {
-        guard let url = URL(string: s.url) else { return }
+        guard s.isPi || URL(string: s.url) != nil else { return }
         Player.shared.mp.pause()
         teardown()
+        if holdsPiStick && !s.isPi {
+            PiRadio.release()
+            holdsPiStick = false
+        }
         station = s
         streamTitle = nil
+        errorText = nil
+        signal = nil
         state = .connecting
+        playToken += 1
+        let token = playToken
 
+        guard s.isPi else {
+            startStream(URL(string: s.url)!)
+            return
+        }
+        changed()
+        // Pi: erst Stick umschalten und Sender einstellen, dann den Stream der Zentrale abspielen.
+        PiRadio.tune(s) { [weak self] result in
+            guard let self = self else { return }
+            if case .success = result { self.holdsPiStick = true }   // Stick gehört uns – auch wenn inzwischen abgebrochen
+            guard self.playToken == token, self.station?.id == s.id else { return }
+            switch result {
+            case .success(let url):
+                self.startStream(url)
+                self.startInfoPolling()
+            case .failure(let f):
+                self.state = .failed
+                self.errorText = f.message
+                self.changed()
+            }
+        }
+    }
+
+    private func startStream(_ url: URL) {
         let item = AVPlayerItem(url: url)
         let output = AVPlayerItemMetadataOutput(identifiers: nil)
         output.setDelegate(self, queue: .main)
@@ -136,6 +194,7 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     func togglePlay() {
         guard let s = station else { return }
         if isPlaying {
+            playToken += 1
             teardown()
             state = .paused
             changed()
@@ -147,8 +206,15 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     /// Radio ganz beenden (z. B. weil Musik gestartet wird).
     func stop() {
         guard station != nil || player != nil else { return }
+        playToken += 1
         teardown()
+        if holdsPiStick {
+            PiRadio.release()
+            holdsPiStick = false
+        }
         station = nil
+        signal = nil
+        errorText = nil
         streamTitle = nil
         state = .stopped
         changed()
@@ -156,18 +222,44 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
 
     /// Nächster / vorheriger Sender (⏭ / ⏮ während Radio läuft).
     func step(_ delta: Int) {
-        let list = RadioStations.all
+        let list = RadioStations.neighbours(of: station)
         guard !list.isEmpty else { return }
         let i = station.flatMap { s in list.firstIndex { $0.id == s.id } } ?? 0
         play(list[(i + delta + list.count) % list.count])
     }
 
     private func teardown() {
+        infoTimer?.invalidate()
+        infoTimer = nil
         statusObservation = nil
         itemObservation = nil
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
+    }
+
+    /// Pi: Signal und Lauftext regelmäßig abfragen.
+    private func startInfoPolling() {
+        infoTimer?.invalidate()
+        let poll = { [weak self] in
+            PiRadio.status { info in
+                guard let self = self, self.station?.isPi == true, self.state != .paused, let info = info else { return }
+                if !info.radio {
+                    // Jemand anderes hat den Stick übernommen (Weboberfläche, andere Betriebsart).
+                    self.signal = nil
+                    self.errorText = L("Stick wird anders genutzt")
+                    self.state = .failed
+                    self.teardown()
+                    self.changed()
+                    return
+                }
+                self.signal = info.signal
+                if let t = info.text { self.streamTitle = t }
+                self.changed()
+            }
+        }
+        poll()
+        infoTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in poll() }
     }
 
     private func changed() {
@@ -256,6 +348,9 @@ final class RadioScreen: ScreenView {
     private let titleLabel = UILabel()
     private let statusLabel = UILabel()
     private let liveDot = CALayer()
+    /// Pi-Sender: Empfang als Balken + dB.
+    private let bars = SignalBarsView()
+    private let signalLabel = UILabel()
     private let prevButton = ActionButton(image: Icons.image(size: CGSize(width: 30, height: 22), Icons.previous))
     private let playButton = ActionButton(image: RadioScreen.playImage)
     private let nextButton = ActionButton(image: Icons.image(size: CGSize(width: 30, height: 22), Icons.next))
@@ -287,8 +382,9 @@ final class RadioScreen: ScreenView {
         statusLabel.textAlignment = .center
         liveDot.backgroundColor = UIColor(red: 0.95, green: 0.2, blue: 0.2, alpha: 1).cgColor
         [speakerLow, speakerHigh].forEach { $0.contentMode = .scaleAspectFit }
-        [badgeIcon, nameLabel, regionLabel, titleLabel, statusLabel, prevButton, playButton, nextButton,
-         slider, speakerLow, speakerHigh].forEach(addSubview)
+        signalLabel.textAlignment = .left
+        [badgeIcon, nameLabel, regionLabel, bars, signalLabel, titleLabel, statusLabel, prevButton, playButton,
+         nextButton, slider, speakerLow, speakerHigh].forEach(addSubview)
         layer.addSublayer(liveDot)
 
         prevButton.handler = { RadioPlayer.shared.step(-1) }
@@ -342,6 +438,8 @@ final class RadioScreen: ScreenView {
         regionLabel.textColor = p.secondaryText
         titleLabel.textColor = p.text
         statusLabel.textColor = p.secondaryText
+        signalLabel.textColor = p.secondaryText
+        bars.color = p.text
         [prevButton, playButton, nextButton].forEach { $0.idleColor = p.text }
         speakerLow.tintColor = p.text
         speakerHigh.tintColor = p.text
@@ -358,10 +456,19 @@ final class RadioScreen: ScreenView {
         case .connecting: statusLabel.text = L("Verbinde…")
         case .playing: statusLabel.text = L("Live")
         case .paused: statusLabel.text = L("Angehalten")
-        case .failed: statusLabel.text = L("Sender nicht erreichbar")
+        case .failed: statusLabel.text = radio.errorText ?? L("Sender nicht erreichbar")
         case .stopped: statusLabel.text = L("Kein Sender gewählt")
         }
         liveDot.isHidden = radio.state != .playing
+        if let sig = radio.signal {
+            bars.bars = sig.bars
+            signalLabel.text = "\(sig.label) \(PiRadio.format(sig.db)) dB"
+        } else {
+            signalLabel.text = nil
+        }
+        let showSignal = s?.isPi == true && radio.signal != nil
+        bars.isHidden = !showSignal
+        signalLabel.isHidden = !showSignal
         playButton.setIcon(radio.isPlaying ? RadioScreen.stopImage : RadioScreen.playImage)
         slider.value = CGFloat(volume.volume)
         setNeedsLayout()
@@ -420,12 +527,14 @@ final class RadioScreen: ScreenView {
         statusLabel.font = UIFont.systemFont(ofSize: max(11, round(H * 0.04)), weight: .semibold)
         let nameH = ceil(nameLabel.font.lineHeight)
         let regionH = regionLabel.text == nil ? 0 : ceil(regionLabel.font.lineHeight)
+        signalLabel.font = UIFont.systemFont(ofSize: max(11, round(H * 0.04)), weight: .semibold)
+        let signalH = bars.isHidden ? 0 : ceil(signalLabel.font.lineHeight) + 4
         let titleH = titleLabel.text == nil ? 0 : ceil(titleLabel.font.lineHeight * 2.1)
         let statusH = ceil(statusLabel.font.lineHeight)
         let gap = round(H * 0.02)
         let room = btnY - c.minY - gap
-        let side = max(40, min(round(W * 0.42), room - nameH - regionH - titleH - statusH - gap * 4))
-        let total = side + gap + nameH + regionH + gap + titleH + gap + statusH
+        let side = max(40, min(round(W * 0.42), room - nameH - regionH - signalH - titleH - statusH - gap * 4))
+        let total = side + gap + nameH + regionH + signalH + gap + titleH + gap + statusH
         var y = c.minY + max(gap, round((room - total) / 2))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -435,7 +544,17 @@ final class RadioScreen: ScreenView {
         badgeIcon.frame = badge.frame.insetBy(dx: side * 0.2, dy: side * 0.2)
         y += side + gap
         nameLabel.frame = CGRect(x: pad, y: y, width: W - 2 * pad, height: nameH); y += nameH
-        regionLabel.frame = CGRect(x: pad, y: y, width: W - 2 * pad, height: regionH); y += regionH + gap
+        regionLabel.frame = CGRect(x: pad, y: y, width: W - 2 * pad, height: regionH); y += regionH
+        if signalH > 0 {
+            // Balken + "SNR 13 dB" mittig in einer Zeile.
+            let bh = round(signalLabel.font.lineHeight * 0.8), bw = round(bh * 1.4)
+            let lw = ceil(signalLabel.sizeThatFits(CGSize(width: W, height: signalH)).width)
+            let x0 = round((W - bw - 6 - lw) / 2)
+            bars.frame = CGRect(x: x0, y: y + 4 + round((signalH - 4 - bh) / 2), width: bw, height: bh)
+            signalLabel.frame = CGRect(x: x0 + bw + 6, y: y + 4, width: lw, height: signalH - 4)
+            y += signalH
+        }
+        y += gap
         titleLabel.frame = CGRect(x: pad, y: y, width: W - 2 * pad, height: titleH); y += titleH + gap
         let statusW = min(W - 2 * pad, ceil(statusLabel.sizeThatFits(CGSize(width: W, height: statusH)).width))
         let dot: CGFloat = liveDot.isHidden ? 0 : 8
@@ -452,18 +571,45 @@ final class RadioScreen: ScreenView {
 // MARK: - Menü
 
 extension Menus {
-    /// Senderliste. Antippen/Mitte = Sender spielen, Mitte halten (eigene Sender) = Löschen.
+    /// Radio: Internetradio, DAB+ und UKW (über den Raspberry Pi), Einstellungen des Pi.
     static func radio() -> MenuScreen {
         let screen = MenuScreen(title: L("Radio")) {
-            let radio = RadioPlayer.shared
             var items: [MenuItem] = []
-            if let current = radio.station {
+            if let current = RadioPlayer.shared.station {
                 items.append(MenuItem(L("Wird gespielt"))
                     .withSubtitle(current.name)
                     .withIcon(Icons.settingsIcon(Icons.speakerLoud))
-                    .asPinned()
                     .onSelect { $0.showRadio() })
             }
+            items += [
+                MenuItem(L("Internetradio"))
+                    .withSubtitle(L("Über das Internet, überall"))
+                    .withIcon(Icons.settingsIcon(Icons.globe))
+                    .onSelect { $0.push(internetRadio()) },
+                MenuItem("DAB+")
+                    .withSubtitle(L("Digitalradio über den") + " " + PiRadio.hostName)
+                    .withIcon(Icons.settingsIcon(Icons.radio))
+                    .onSelect { $0.push(dabRadio()) },
+                MenuItem(L("UKW"))
+                    .withSubtitle(L("FM über den") + " " + PiRadio.hostName)
+                    .withIcon(Icons.settingsIcon(Icons.radio))
+                    .onSelect { $0.push(fmRadio()) },
+                MenuItem("Raspberry Pi")
+                    .withSubtitle(L("Pi wählen, Adresse, PIN"))
+                    .withIcon(Icons.settingsIcon(Icons.sliders))
+                    .withDetail { PiRadio.hostName }
+                    .onSelect { $0.push(piSettings()) }
+            ]
+            return items
+        }
+        screen.reloadsOnAppear = true
+        return screen
+    }
+
+    /// Internetsender. Antippen/Mitte = Sender spielen, Mitte halten (eigene Sender) = Löschen.
+    static func internetRadio() -> MenuScreen {
+        let screen = MenuScreen(title: L("Internetradio")) {
+            var items: [MenuItem] = []
             items += RadioStations.all.map { (s: RadioStation) -> MenuItem in
                 var item = MenuItem(s.name)
                     .withSubtitle(s.region ?? (RadioStations.isCustom(s) ? L("Eigener Sender") : nil))

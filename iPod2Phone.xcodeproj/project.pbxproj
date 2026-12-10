@@ -29,6 +29,7 @@
 		A1B000000000000000000020 /* Holo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000020 /* Holo.swift */; };
 		A1B000000000000000000021 /* Radio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000021 /* Radio.swift */; };
 		A1B000000000000000000022 /* Nano.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000022 /* Nano.swift */; };
+		A1B000000000000000000023 /* PiRadio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000023 /* PiRadio.swift */; };
 		A1B000000000000000000050 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000050 /* LaunchScreen.storyboard */; };
 		A1B000000000000000000051 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1F000000000000000000051 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
@@ -56,6 +57,7 @@
 		A1F000000000000000000020 /* Holo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Holo.swift; sourceTree = "<group>"; };
 		A1F000000000000000000021 /* Radio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Radio.swift; sourceTree = "<group>"; };
 		A1F000000000000000000022 /* Nano.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Nano.swift; sourceTree = "<group>"; };
+		A1F000000000000000000023 /* PiRadio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiRadio.swift; sourceTree = "<group>"; };
 		A1F000000000000000000050 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		A1F000000000000000000051 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1F000000000000000000060 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -106,6 +108,7 @@
 				A1F000000000000000000020 /* Holo.swift */,
 				A1F000000000000000000021 /* Radio.swift */,
 				A1F000000000000000000022 /* Nano.swift */,
+				A1F000000000000000000023 /* PiRadio.swift */,
 				A1F000000000000000000050 /* LaunchScreen.storyboard */,
 				A1F000000000000000000051 /* Assets.xcassets */,
 				A1F000000000000000000060 /* Info.plist */,
@@ -213,6 +216,7 @@
 				A1B000000000000000000020 /* Holo.swift in Sources */,
 				A1B000000000000000000021 /* Radio.swift in Sources */,
 				A1B000000000000000000022 /* Nano.swift in Sources */,
+				A1B000000000000000000023 /* PiRadio.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
