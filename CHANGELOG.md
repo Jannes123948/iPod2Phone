@@ -5,6 +5,7 @@ Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht j
 ## 0.1.1
 - Neu: **Weltradio** im Radio-Menü – eigener Radio-Dienst auf dem Pi (Port 8120, DAB+ und UKW aus Lübeck), ohne SDR-Zentrale, ohne PIN
 - Geändert: **PIN nur noch bei Adressen mit Port 8090** (SDR-Zentrale); sonst keine Abfrage, nur optionaler Knopf „PIN“
+- Neu: bei „Eigene Adresse“ lässt sich die PIN gleich mit einspeichern (freiwillig)
 - Weltradio: kein Suchlauf-Knopf (feste Senderliste)
 
 ## 0.1.0

@@ -681,11 +681,7 @@ extension Menus {
                     .withDetail { PiRadio.address.replacingOccurrences(of: "http://", with: "") }
                     .withAccessory(.none)
                     .onSelect { host in
-                        host.askForText(title: L("Adresse der SDR-Zentrale"), initial: PiRadio.address,
-                                        action: L("Sichern")) { text in
-                            PiRadio.address = text
-                            (host.topScreen as? MenuScreen)?.reload()
-                        }
+                        host.askForPiAddress { (host.topScreen as? MenuScreen)?.reload() }
                     },
                 MenuItem(PiRadio.needsPin ? "PIN" : L("PIN (optional)"))
                     .withIcon(Icons.settingsIcon(Icons.lock))
@@ -731,11 +727,8 @@ extension Menus {
             items.append(MenuItem(L("Eigene Adresse…"))
                 .withAccessory(.check({ !PiRadio.hosts.contains { $0.address == PiRadio.address } }))
                 .onSelect { host in
-                    host.askForText(title: L("Adresse der SDR-Zentrale"), initial: PiRadio.address,
-                                    action: L("Sichern")) { text in
-                        PiRadio.address = text
-                        host.pop()
-                    }
+                    // Adresse + (optional) PIN einspeichern; erst nach der PIN-Frage zurück
+                    host.askForPiAddress { (host.topScreen as? MenuScreen)?.reload() }
                 })
             return items
         }
@@ -781,6 +774,21 @@ extension IPodViewController {
         if s.isPi { withPin(start) } else { start() }
     }
 
+    /// Eigene Adresse eingeben und speichern; danach (ohne Zwang) gleich die PIN dazu einspeichern.
+    /// Adresse bleibt gespeichert (`PiRadio.address`), die PIN im Schlüsselbund je Pi-Adresse.
+    func askForPiAddress(completion: @escaping () -> Void) {
+        askForText(title: L("Adresse der SDR-Zentrale"), initial: PiRadio.address, action: L("Sichern")) { [weak self] text in
+            PiRadio.address = text
+            completion()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                self?.askForPin(optional: true) { pin in
+                    PiRadio.pin = pin
+                    completion()
+                }
+            }
+        }
+    }
+
     /// Führt `action` aus, sobald eine PIN für die SDR-Zentrale gespeichert ist (fragt sonst einmal nach).
     func withPin(_ action: @escaping () -> Void) {
         if !PiRadio.needsPin || !(PiRadio.pin ?? "").isEmpty { return action() }
@@ -791,9 +799,10 @@ extension IPodViewController {
     }
 
     /// PIN der SDR-Zentrale abfragen (verdeckte Eingabe, nur Ziffern).
-    func askForPin(completion: @escaping (String) -> Void) {
+    func askForPin(optional: Bool = false, completion: @escaping (String) -> Void) {
         let alert = UIAlertController(title: L("PIN der SDR-Zentrale"),
-                                      message: L("Dieselbe PIN wie auf der Weboberfläche des Pi."),
+                                      message: optional ? L("Optional – mit „Abbrechen“ bleibt die Adresse ohne PIN.")
+                                                        : L("Dieselbe PIN wie auf der Weboberfläche des Pi."),
                                       preferredStyle: .alert)
         alert.addTextField { f in
             f.isSecureTextEntry = true

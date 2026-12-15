@@ -218,6 +218,7 @@ private let englishStrings: [String: String] = [
     "Pi wählen, Adresse, PIN": "Choose Pi, address, PIN",
     "DAB+ und UKW aus Lübeck, ohne PIN": "DAB+ and FM from Lübeck, no PIN",
     "PIN (optional)": "PIN (optional)",
+    "Optional – mit „Abbrechen“ bleibt die Adresse ohne PIN.": "Optional – tap Cancel to keep the address without a PIN.",
     "Stick wird anders genutzt": "Stick is in use elsewhere",
     "Über das Internet, überall": "Over the internet, anywhere",
     "Verbinde…": "Connecting…",
