@@ -3,7 +3,7 @@
 Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine Musik-Mediathek
 (inkl. Apple-Music-Titel, die du der Mediathek hinzugefügt hast) abspielt.
 
-![Skizze](docs/mockup.png)
+![Vorschau: Hauptmenü, Cover Flow, Wird wiedergegeben und Radio (Weltradio)](docs/mockup.png)
 
 ## Funktionen
 
@@ -31,7 +31,14 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 - **Radio**: NDR 1 Welle Nord (Lübeck), Ostseewelle, NDR 90,3 und eigene Sender per Stream-Adresse; laufender Titel aus
   dem Stream, ⏮/⏭ wechseln den Sender
 - **DAB+ und UKW über den Raspberry Pi** mit SDR-Stick (SDR-Zentrale): Suchlauf, Sender und DAB+-Kanäle nach Signal
-  sortiert, **Signalstärke als Balken + dB**, Lauftext; Pi wählbar (Jannes-Pi / Lars-Pi / eigene Adresse)
+  sortiert, **Signalstärke als Balken + dB**, Lauftext; Pi wählbar (Jannes-Pi / Lars-Pi / Weltradio / eigene Adresse)
+- **Weltradio** (Radio → Weltradio): eigener Radio-Dienst auf dem Pi (Port 8120) mit DAB+ und UKW aus Lübeck –
+  ohne SDR-Zentrale und **ohne PIN**; feste Senderliste, kein Suchlauf (siehe unten)
+- **PIN nur bei der SDR-Zentrale** (Adressen mit Port 8090). Bei allen anderen Adressen wird nie danach gefragt;
+  Radio → Raspberry Pi hat dort den optionalen Knopf „PIN“. Bei **Eigene Adresse** speichert die App Adresse und –
+  freiwillig – die PIN gleich mit (PIN im Schlüsselbund)
+- **Wetter**: Wetter-App wie unter iOS (aktuell, stündlich, 10 Tage, DWD-Niederschlagsradar, Kacheln); Werte einzeln
+  von der eigenen Station (Wittboy) oder vom DWD
 - **Zuletzt hinzugefügt** (Hauptmenü): neueste Alben/Titel zuerst, mit Datum („Heute“, „Gestern“, „Vor 3 Tagen“, …)
 - **Stil „Holo“**: der normale iPod flach in 2D als durchsichtiges, leuchtendes Hologramm (Umriss, Glaskante,
   Zeilenraster, Abtastlinie, Lichtstrahlen von unten); Hintergrund- und Holo-Farbe wählbar, Animation abschaltbar
@@ -43,6 +50,22 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 
 > Hinweis: Apple Music wird über die **Mediathek** angesprochen. Titel aus dem Apple-Music-Katalog,
 > die nicht in deiner Mediathek sind, tauchen nicht auf (das bräuchte einen MusicKit-Developer-Token).
+
+## Weltradio (Server auf dem Raspberry Pi)
+
+`server/weltradio/` ist ein kleiner eigener Radio-Dienst für den SDR-Stick – **unabhängig von der SDR-Zentrale**
+(die bleibt unverändert auf Port 8090):
+
+- Webseite mit DAB+- und UKW-Senderliste, Laufschrift, Signalbalken und Hörerzahl (`http://<pi>:8120`);
+  dieselbe Schnittstelle nutzt die App (`/api/digitalradio/sdr`, `/api/radio/dab.mp3`, `/api/radio/stream.mp3`)
+- Nur Python-Standardbibliothek + `welle-cli`, `rtl_fm`, `lame`; Ein Stick = ein Sender für alle Hörer
+  (wer umschaltet, schaltet für alle um), max. 15 Hörer, 4 s Pause je Besucher zwischen Umschaltungen
+- Der Stick ist nur an, solange jemand zuhört (45 s Leerlauf → frei); vor dem Start wird die SDR-Zentrale nur lesend
+  gefragt, ob sie den Stick braucht – dann meldet der Dienst „Stick belegt“ und schaltet nichts um
+- Installation auf dem Pi (als root): Ordner kopieren, `sh install.sh` (legt Benutzer, `/opt/weltradio` und die
+  systemd-Unit `weltradio.service` an)
+- Von außerhalb des Heimnetzes erreichbar erst nach einer Portfreigabe (TCP 8120) im Router; die Seite läuft über HTTP
+  und hat keinen Login
 
 ## Bauen
 

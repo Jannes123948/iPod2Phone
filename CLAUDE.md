@@ -47,7 +47,7 @@ python tools/gen_pbxproj.py .
 - Neue Swift-Datei → Namen in die `srcs`-Liste in `tools/gen_pbxproj.py` eintragen, dann neu generieren (Script prüft, dass alle Dateien existieren).
 - objectVersion 54, Bundle-ID `com.ipod2phone.app`, Info.plist nutzt `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)`.
 - `tools/render.py` (Pillow, Windows-Fonts) erzeugt App-Icons (`Assets.xcassets/AppIcon.appiconset`) und `docs/mockup.png`.
-  Mockup = drei Geräte (Hauptmenü, Cover Flow, Wiedergabe) im Standard-Look (schwarz/dunkel); Maße aus dem App-Code (iPhone X),
+  Mockup = vier Geräte (Hauptmenü, Cover Flow, Wiedergabe, Radio/Weltradio) im Standard-Look (schwarz/dunkel); Maße aus dem App-Code (iPhone X),
   Cover sind erzeugte Platzhalter. Bei Layout-Änderungen in der App auch `render.py` anpassen.
 
 ## Architektur (`iPod2Phone/`)

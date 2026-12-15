@@ -511,6 +511,37 @@ def screen_nowplaying():
     return scr
 
 
+def screen_radio():
+    """Radio → Weltradio: Senderliste mit Untertitel, Signalbalken + dB (wie MenuCell mit withSignal)."""
+    scr = Image.new("RGBA", (SW * S, SH * S), g(BG))
+    d = ImageDraw.Draw(scr, "RGBA")
+    status_bar(scr, d, "Weltradio")
+    toolbar(scr, d, BAR, right=(icon_sort,))
+    rows = [("NDR 1 SH HL", "DAB+ 9A", 4, 15), ("Ostseewelle HL", "DAB+ 9D", 4, 14), ("R.SH", "UKW 101,5", 5, 41),
+            ("NDR 90,3", "DAB+ 10A", 2, 9), ("N-JOY", "DAB+ 9A", 4, 15), ("Dlf Kultur", "DAB+ 5C", 3, 10)]
+    rh, pad = 54, 14
+    y0 = BAR + TOOLBAR
+    f1, f2, f3 = font(SEMI, 17), font(REG, 12), font(REG, 11)
+    green = (int(0.30 * 255), int(0.80 * 255), int(0.45 * 255), 255)
+    for i, (name, sub, bars, db) in enumerate(rows):
+        y = y0 + i * rh
+        if i == 0:
+            scr.alpha_composite(vgrad(SW * S, rh * S, [(0, SEL_TOP), (1, SEL_BOTTOM)]), (0, y * S))
+            fg, fg2, on, off = g(1), g(1, 200), g(1), g(1, 80)
+        else:
+            d.rectangle(P(0, y, SW, y + rh), fill=g(ROW_ODD if i % 2 else ROW_EVEN))
+            fg, fg2, on, off = g(TEXT), g(TEXT2), green, g(0.30)
+        d.text((pad * S, (y + rh / 2 - 9) * S), fit_text(d, name, f1, (SW - 2 * pad - 80) * S), font=f1, fill=fg, anchor="lm")
+        d.text((pad * S, (y + rh / 2 + 11) * S), sub, font=f2, fill=fg2, anchor="lm")
+        d.text(((SW - pad) * S, (y + rh / 2) * S), f"{db} dB", font=f3, fill=fg2, anchor="rm")
+        bx, base = SW - pad - 34 - 22, y + rh / 2 + 7
+        for k in range(5):
+            h = 4 + k * 2.4
+            x = bx + k * 4.2
+            d.rounded_rectangle(P(x, base - h, x + 2.2, base), radius=S, fill=on if k < bars else off)
+    return scr
+
+
 # --- Gerät ---
 
 def device(screen):
@@ -623,11 +654,12 @@ if __name__ == "__main__":
     with open(os.path.join(ROOT, "iPod2Phone", "Assets.xcassets", "Contents.json"), "w") as f:
         json.dump({"info": {"version": 1, "author": "xcode"}}, f, indent=2)
 
-    # Vorschau: Hauptmenü, Cover Flow, Wird wiedergegeben
-    devices = [device(screen_menu()), device(screen_coverflow()), device(screen_nowplaying())]
+    # Vorschau: Hauptmenü, Cover Flow, Wird wiedergegeben, Radio (Weltradio)
+    devices = [device(screen_menu()), device(screen_coverflow()), device(screen_nowplaying()), device(screen_radio())]
     gap = 60
     w0, h0 = devices[0].size
-    sheet = Image.new("RGB", (w0 * 3 + gap * 4, h0 + gap * 2), (245, 245, 247))
+    n = len(devices)
+    sheet = Image.new("RGB", (w0 * n + gap * (n + 1), h0 + gap * 2), (245, 245, 247))
     for i, dev in enumerate(devices):
         sheet.paste(dev.convert("RGB"), (gap + i * (w0 + gap), gap))
     os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
