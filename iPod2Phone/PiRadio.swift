@@ -15,11 +15,26 @@ enum PiRadio {
     struct Host {
         let name: String
         let address: String
+        /// Eigener Radio-Dienst (Weltradio): feste Senderliste, kein Suchlauf.
+        var fixedList = false
     }
 
     static let hosts = [Host(name: "Jannes-Pi", address: "http://10.0.10.25:8090"),
-                        Host(name: "Lars-Pi", address: "http://10.0.0.20:8090")]
+                        Host(name: "Lars-Pi", address: "http://10.0.0.20:8090"),
+                        Host(name: "Weltradio", address: "http://10.0.10.25:8120", fixedList: true)]
     static let defaultAddress = hosts[0].address
+    static let weltradio = hosts[2]
+
+    /// Der gewählte Dienst hat eine feste Senderliste (Weltradio): kein Suchlauf.
+    static var hasFixedList: Bool {
+        return hosts.first { $0.address == address }?.fixedList ?? false
+    }
+
+    /// Die PIN der SDR-Zentrale wird nur bei Adressen mit Port 8090 verlangt.
+    /// Bei allen anderen (z. B. Weltradio, Port 8120) ist sie optional (Knopf „PIN“ in den Pi-Einstellungen).
+    static var needsPin: Bool {
+        return baseURL?.port == 8090
+    }
     private static let addressKey = "piAddress"
 
     static var address: String {
@@ -562,10 +577,28 @@ final class PiScanScreen: ScreenView {
 // MARK: - Menüs
 
 extension Menus {
+    /// Weltradio: der eigene Radio-Dienst auf dem Pi (Port 8120, ohne SDR-Zentrale, ohne PIN).
+    /// Wählt ihn als aktuellen Pi; danach gelten DAB+/UKW für Weltradio.
+    static func weltRadio() -> MenuScreen {
+        PiRadio.address = PiRadio.weltradio.address
+        return MenuScreen(title: "Weltradio") {
+            var items: [MenuItem] = []
+            items.append(MenuItem("DAB+")
+                .withSubtitle(L("Digitalradio über den") + " Weltradio")
+                .withIcon(Icons.settingsIcon(Icons.radio))
+                .onSelect { $0.push(dabRadio()) })
+            items.append(MenuItem(L("UKW"))
+                .withSubtitle(L("FM über den") + " Weltradio")
+                .withIcon(Icons.settingsIcon(Icons.radio))
+                .onSelect { $0.push(fmRadio()) })
+            return items
+        }
+    }
+
     /// DAB+: Suchlauf, alle Sender (bestes Signal zuerst), Kanäle (bestes Signal zuerst).
     static func dabRadio() -> MenuScreen {
         let screen = MenuScreen(title: "DAB+") {
-            var items: [MenuItem] = [scanItem(band: "dab")]
+            var items: [MenuItem] = PiRadio.hasFixedList ? [] : [scanItem(band: "dab")]
             items += PiRadio.stations.map { (s: RadioStation) -> MenuItem in
                 piItem(s, signal: PiRadio.listSignal(for: s), icon: Icons.star).asPinned()
             }
@@ -616,7 +649,7 @@ extension Menus {
     /// UKW: Suchlauf und alle gefundenen Frequenzen, stärkste zuerst.
     static func fmRadio() -> MenuScreen {
         let screen = MenuScreen(title: L("UKW")) {
-            var items: [MenuItem] = [scanItem(band: "fm")]
+            var items: [MenuItem] = PiRadio.hasFixedList ? [] : [scanItem(band: "fm")]
             guard let list = PiRadio.lastStations else {
                 items.append(loadingItem())
                 return items
@@ -654,9 +687,9 @@ extension Menus {
                             (host.topScreen as? MenuScreen)?.reload()
                         }
                     },
-                MenuItem("PIN")
+                MenuItem(PiRadio.needsPin ? "PIN" : L("PIN (optional)"))
                     .withIcon(Icons.settingsIcon(Icons.lock))
-                    .withDetail { (PiRadio.pin ?? "").isEmpty ? L("Fehlt") : "••••" }
+                    .withDetail { (PiRadio.pin ?? "").isEmpty ? (PiRadio.needsPin ? L("Fehlt") : L("Aus")) : "••••" }
                     .withAccessory(.none)
                     .onSelect { host in
                         host.askForPin { pin in
@@ -750,7 +783,7 @@ extension IPodViewController {
 
     /// Führt `action` aus, sobald eine PIN für die SDR-Zentrale gespeichert ist (fragt sonst einmal nach).
     func withPin(_ action: @escaping () -> Void) {
-        if !(PiRadio.pin ?? "").isEmpty { return action() }
+        if !PiRadio.needsPin || !(PiRadio.pin ?? "").isEmpty { return action() }
         askForPin { pin in
             PiRadio.pin = pin
             action()

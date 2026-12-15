@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0`, `v0.1.1` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -78,6 +78,16 @@ python tools/gen_pbxproj.py .
 | `Weather.swift` | Wetter: `WeatherService` (Bright Sky = DWD: `current_weather`, `weather` 10 Tage, `radar` plain; Grundkarte DWD-WMS `dwd:Warngebiete_Kreise`; Wittboy über `/api/wetter/jetzt`, Standort `/api/standort` der Zentrale), `WeatherField`-Quelle je Wert (UserDefaults `weatherSource.*`), `WeatherScreen`, `RadarView`/`RadarScreen`, `WeatherIcons` (farbig), `Menus.weatherSettings` |
 | `Nano.swift` | iPod nano 7G: `NanoHomeScreen` (runde Symbole, 2 Spalten, seitenweise), `NanoIconView`, `NanoHomeButton` (Drücken = Start, 1 s halten = Sperre, Holo-Variante) |
 | `Extras.swift` | `ClockScreen` (Analog/Digital/beides, `ClockStyle` in UserDefaults `clockStyle`, Mitte/Antippen wechselt; `AnalogClockView` nur CALayer, Sekundenzeiger per CADisplayLink 30 fps), `Stopwatch` + `StopwatchScreen`, `BlocksGameScreen` (Ball und Schläger, CADisplayLink, Rekord in `blocksBest`) |
+
+**Weltradio** (`server/weltradio/`, läuft auf Jannes-Pi 10.0.10.25, **Port 8120**, systemd `weltradio.service`, Ordner `/opt/weltradio`,
+eigener Benutzer `weltradio` in `plugdev`): eigener Radio-Dienst mit Webseite, **ohne SDR-Zentrale** (die bleibt unverändert auf 8090).
+Nur Python-Standardbibliothek + `welle-cli`/`rtl_fm`/`lame`. Ein Stick = ein Sender für alle Besucher; Stick nur an, solange jemand zuhört
+(45 s Leerlauf → alles beendet); vor dem Start fragt der Dienst die Zentrale **nur lesend** (`GET :8090/api/status`), ob sie den Stick braucht
+(sonst „Stick belegt“). Senderliste fest in `stations.json` (aus der Zentrale kopiert, kein Suchlauf), 4 s Pause je IP zwischen Umschaltungen,
+max. 15 Hörer. Gleiche Schnittstelle wie die Zentrale (`/api/digitalradio/sdr`, `/api/radio/dab.mp3|stream.mp3`, `/api/login` ohne PIN) →
+in der App als Pi „Weltradio“ (Radio-Menü, `PiRadio.Host.fixedList`: kein Suchlauf-Knopf). **PIN nur bei Port 8090** (`PiRadio.needsPin`), sonst nie Abfrage, nur optionaler Knopf. Installieren/Aktualisieren: Ordner auf den Pi,
+`sh install.sh`. Kachel „Weltradio“ auf der Heimserver-Startseite (`/var/www/index.html`, Backup `index.html.bak-20261215-2130-weltradio`).
+Öffentlich aus dem Internet erreichbar erst nach Portfreigabe 8120 im Router (nicht eingerichtet).
 
 Weitere Mechaniken (0.0.3): `ScreenView.centerHeld()` (Mitte halten), `MenuItem.onHold` (+ langes Antippen) → `Menus.queueNext` /
 `Player.playNext` (`prepend`); MENU halten (1 s) = Tastensperre (`IPodViewController.toggleLock`, Schloss in Statusleiste);
@@ -187,3 +197,4 @@ Modell per `uname` (`iPhoneX,Y`):
   Signalstärke als Balken + dB, Pi wählbar (Jannes-Pi / Lars-Pi), Radio-Menü Internetradio/DAB+/UKW/Raspberry Pi.
 - **0.0.9.1** – Analog-Uhr (Analog / Digital / beides, Mitte bzw. Antippen wechselt).
 - **0.1.0** – Wetter-App (DWD + Wittboy je Wert), Senderliste je Pi, dünne Signalbalken, Pi-Lautsprecher stumm.
+- **0.1.1** – Weltradio (eigener Radio-Dienst auf dem Pi, Port 8120, ohne PIN) im Radio-Menü, PIN nur noch bei Port 8090.

@@ -586,6 +586,11 @@ extension Menus {
                     .withSubtitle(L("Über das Internet, überall"))
                     .withIcon(Icons.settingsIcon(Icons.globe))
                     .onSelect { $0.push(internetRadio()) },
+                MenuItem("Weltradio")
+                    .withSubtitle(L("DAB+ und UKW aus Lübeck, ohne PIN"))
+                    .withIcon(Icons.settingsIcon(Icons.globe))
+                    .withDetail { PiRadio.hasFixedList ? "✓" : nil }
+                    .onSelect { $0.push(weltRadio()) },
                 MenuItem("DAB+")
                     .withSubtitle(L("Digitalradio über den") + " " + PiRadio.hostName)
                     .withIcon(Icons.settingsIcon(Icons.radio))

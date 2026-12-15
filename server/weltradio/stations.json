@@ -1,0 +1,336 @@
+{
+ "fm": [
+  {
+   "freq": 91.9,
+   "name": "",
+   "pilot": 12.0
+  },
+  {
+   "freq": 92.8,
+   "name": "",
+   "pilot": 10.5
+  },
+  {
+   "freq": 95.3,
+   "name": "",
+   "pilot": 20.8
+  },
+  {
+   "freq": 98.5,
+   "name": "",
+   "pilot": 22.3
+  },
+  {
+   "freq": 98.8,
+   "name": "",
+   "pilot": 10.1
+  },
+  {
+   "freq": 99.2,
+   "name": "",
+   "pilot": 18.8
+  },
+  {
+   "freq": 101.5,
+   "name": "R.SH",
+   "pilot": 41.2
+  },
+  {
+   "freq": 103.6,
+   "name": "",
+   "pilot": 15.0
+  },
+  {
+   "freq": 104.5,
+   "name": "NDR 1 SH",
+   "pilot": 25.7
+  },
+  {
+   "freq": 105.3,
+   "name": "",
+   "pilot": 14.4
+  },
+  {
+   "freq": 107.3,
+   "name": "",
+   "pilot": 10.8
+  }
+ ],
+ "dab": [
+  {
+   "channel": "9A",
+   "ensemble": "NDR SH HL",
+   "snr": 14.0,
+   "services": [
+    {
+     "sid": "0xd385",
+     "name": "N-JOY"
+    },
+    {
+     "sid": "0xd7e1",
+     "name": "NDR 1 SH HL"
+    },
+    {
+     "sid": "0xde82",
+     "name": "NDR 2 SH"
+    },
+    {
+     "sid": "0xd354",
+     "name": "NDR Blue"
+    },
+    {
+     "sid": "0xd384",
+     "name": "NDR Info"
+    },
+    {
+     "sid": "0xdf84",
+     "name": "NDR Info Spezial"
+    },
+    {
+     "sid": "0xd383",
+     "name": "NDR Kultur"
+    },
+    {
+     "sid": "0xd387",
+     "name": "NDR Schlager"
+    }
+   ]
+  },
+  {
+   "channel": "9D",
+   "ensemble": "LÃ¼beck K9D",
+   "snr": 13.0,
+   "services": [
+    {
+     "sid": "0x14e7",
+     "name": "-WellenrauschRWR"
+    },
+    {
+     "sid": "0xd3e9",
+     "name": "delta radio"
+    },
+    {
+     "sid": "0x14e1",
+     "name": "LÃ¼beck FM"
+    },
+    {
+     "sid": "0x1d2b",
+     "name": "NIUS - Das Radio"
+    },
+    {
+     "sid": "0x14e6",
+     "name": "OSTSEEWELLE HL"
+    },
+    {
+     "sid": "0xd3e8",
+     "name": "R.SH"
+    },
+    {
+     "sid": "0xd38a",
+     "name": "RADIO 21 Rock"
+    },
+    {
+     "sid": "0xd3ea",
+     "name": "RADIO BOB! SH"
+    },
+    {
+     "sid": "0xd358",
+     "name": "Radio Hamburg"
+    },
+    {
+     "sid": "0x10e2",
+     "name": "RADIO LUEBECK"
+    },
+    {
+     "sid": "0xd359",
+     "name": "ROCK ANTENNE HH"
+    },
+    {
+     "sid": "0x1b85",
+     "name": "STAR FM MAX ROCK"
+    }
+   ]
+  },
+  {
+   "channel": "5C",
+   "ensemble": "DR Deutschland",
+   "snr": 9.0,
+   "services": [
+    {
+     "sid": "0x17fa",
+     "name": "Absolut relax"
+    },
+    {
+     "sid": "0x10c4",
+     "name": "ASA DE"
+    },
+    {
+     "sid": "0xd210",
+     "name": "Dlf"
+    },
+    {
+     "sid": "0xd220",
+     "name": "Dlf Kultur"
+    },
+    {
+     "sid": "0xd230",
+     "name": "Dlf Nova"
+    },
+    {
+     "sid": "0xd240",
+     "name": "DRadio DokDeb"
+    },
+    {
+     "sid": "0x1a45",
+     "name": "ENERGY"
+    },
+    {
+     "sid": "0x1a64",
+     "name": "ERF Plus"
+    },
+    {
+     "sid": "0xd75b",
+     "name": "KLASSIK RADIO"
+    },
+    {
+     "sid": "0x15dd",
+     "name": "RADIO BOB!"
+    },
+    {
+     "sid": "0xd01c",
+     "name": "radio horeb"
+    },
+    {
+     "sid": "0x10c3",
+     "name": "SCHLAGERPARADIES"
+    },
+    {
+     "sid": "0x100d",
+     "name": "Schwarzwaldradio"
+    },
+    {
+     "sid": "0x15dc",
+     "name": "SUNSHINE LIVE"
+    }
+   ]
+  },
+  {
+   "channel": "5D",
+   "ensemble": "Antenne DE",
+   "snr": 9.0,
+   "services": [
+    {
+     "sid": "0x121d",
+     "name": "8090er OLDIE ANT"
+    },
+    {
+     "sid": "0x1057",
+     "name": "80s80s"
+    },
+    {
+     "sid": "0x12e9",
+     "name": "90s90s"
+    },
+    {
+     "sid": "0x1219",
+     "name": "Absolut BELLA"
+    },
+    {
+     "sid": "0x121a",
+     "name": "Absolut CLASSICS"
+    },
+    {
+     "sid": "0x121c",
+     "name": "Absolut GERMANY"
+    },
+    {
+     "sid": "0xdc1a",
+     "name": "Absolut HOT"
+    },
+    {
+     "sid": "0x1218",
+     "name": "Absolut TOP 2000"
+    },
+    {
+     "sid": "0x1259",
+     "name": "AIDAradio"
+    },
+    {
+     "sid": "0x12c8",
+     "name": "BALLERMANN RADIO"
+    },
+    {
+     "sid": "0x1258",
+     "name": "Beats Radio"
+    },
+    {
+     "sid": "0x1299",
+     "name": "Brillux Radio"
+    },
+    {
+     "sid": "0x122a",
+     "name": "NOSTALGIE"
+    },
+    {
+     "sid": "0x121b",
+     "name": "ROCK ANTENNE"
+    },
+    {
+     "sid": "0x1229",
+     "name": "RTL RADIO"
+    },
+    {
+     "sid": "0x1298",
+     "name": "TOGGO Radio"
+    }
+   ]
+  },
+  {
+   "channel": "10A",
+   "ensemble": "NDR HH",
+   "snr": 5.0,
+   "services": [
+    {
+     "sid": "0xd385",
+     "name": "N-JOY"
+    },
+    {
+     "sid": "0xd581",
+     "name": "NDR 1 NDS LG"
+    },
+    {
+     "sid": "0xd8e1",
+     "name": "NDR 1 SH NOR"
+    },
+    {
+     "sid": "0xd582",
+     "name": "NDR 2 HH"
+    },
+    {
+     "sid": "0xd451",
+     "name": "NDR 90,3"
+    },
+    {
+     "sid": "0xd354",
+     "name": "NDR Blue"
+    },
+    {
+     "sid": "0xd384",
+     "name": "NDR Info"
+    },
+    {
+     "sid": "0xdf84",
+     "name": "NDR Info Spezial"
+    },
+    {
+     "sid": "0xd383",
+     "name": "NDR Kultur"
+    },
+    {
+     "sid": "0xd387",
+     "name": "NDR Schlager"
+    }
+   ]
+  }
+ ]
+}

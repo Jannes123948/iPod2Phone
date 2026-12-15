@@ -1,0 +1,23 @@
+[Unit]
+Description=Weltradio (eigener SDR-Radiodienst mit Webseite, Port 8120)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=weltradio
+Group=weltradio
+SupplementaryGroups=plugdev
+WorkingDirectory=/opt/weltradio
+ExecStart=/usr/bin/python3 /opt/weltradio/weltradio.py
+Restart=always
+RestartSec=5
+KillMode=control-group
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# Stick (USB) muss erreichbar bleiben
+PrivateDevices=false
+
+[Install]
+WantedBy=multi-user.target
