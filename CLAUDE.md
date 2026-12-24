@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0`, `v0.1.1` (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0`, `v0.1.1`, `v0.1.2` „Nordlicht“ (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -33,6 +33,8 @@ Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
   Behoben / Bekannte Punkte + vollständige **Funktionsübersicht** + Installation) und `CHANGELOG.md` oben ergänzen.
   Der Workflow nimmt die Datei als Release-Text (`--notes-file`), fehlt sie, gibt es nur den Standardsatz.
 - **Release-Ablauf:** Version in `tools/gen_pbxproj.py` erhöhen (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) → Projekt neu generieren → committen → push `main` → CI grün abwarten (`gh run watch`) → `git tag vX.Y.Z && git push origin vX.Y.Z` → Release prüfen (`gh release view`).
+- **Codename je Release (Wunsch des Nutzers, seit 0.1.2):** `Settings.codename` bei jedem Release neu setzen (Einstellungen → Codename;
+  der Workflow übernimmt ihn in den Release-Titel), auch in `CHANGELOG.md` und den Release-Notizen nennen.
 - Versionierung: 0.0.1, 0.0.2, … (Nutzer gibt die Nummer vor).
 - Git-Identität im Repo: `user.name = Jannes123948`, E-Mail = GitHub-**noreply**-Adresse (niemals die private Mail verwenden).
 
@@ -200,3 +202,4 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.0.9.1** – Analog-Uhr (Analog / Digital / beides, Mitte bzw. Antippen wechselt).
 - **0.1.0** – Wetter-App (DWD + Wittboy je Wert), Senderliste je Pi, dünne Signalbalken, Pi-Lautsprecher stumm.
 - **0.1.1** – Weltradio (eigener Radio-Dienst auf dem Pi, Port 8120, ohne PIN) im Radio-Menü, PIN nur noch bei Port 8090.
+- **0.1.2 „Nordlicht“** – dünne Leiste in Wetter/Radar, nano-Wiedergabe ohne Überlagerung (Schrift nach Breite), Codename in den Einstellungen.

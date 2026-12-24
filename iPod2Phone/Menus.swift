@@ -398,6 +398,10 @@ enum Menus {
                 MenuItem(L("Version"))
                     .withIcon(Icons.settingsIcon(Icons.info))
                     .withDetail { Settings.version }
+                    .withAccessory(.none),
+                MenuItem(L("Codename"))
+                    .withIcon(Icons.settingsIcon(Icons.info))
+                    .withDetail { Settings.codename }
                     .withAccessory(.none)
             ]
         }

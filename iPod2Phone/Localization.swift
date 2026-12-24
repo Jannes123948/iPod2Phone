@@ -97,6 +97,7 @@ private let englishStrings: [String: String] = [
     "Cache leeren": "Clear Cache",
     "Geleert": "Cleared",
     "Version": "Version",
+    "Codename": "Codename",
     "Zufällig": "Shuffle",
     "Wiederholen": "Repeat",
     "Klickgeräusch": "Clicker",

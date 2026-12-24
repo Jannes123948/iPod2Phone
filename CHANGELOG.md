@@ -2,6 +2,11 @@
 
 Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
 
+## 0.1.2 „Nordlicht“
+- Geändert: Wetter und Radar – dünne Leiste mit dem Zurück-Pfeil
+- Behoben: iPod nano, Wiedergabe – Titel rutschte oben unter die Leiste, Tastflächen der Symbole überlappten; Schrift passt jetzt zur Breite
+- Neu: Codename je Release, sichtbar unter Einstellungen → Codename
+
 ## 0.1.1
 - Neu: **Weltradio** im Radio-Menü – eigener Radio-Dienst auf dem Pi (Port 8120, DAB+ und UKW aus Lübeck), ohne SDR-Zentrale, ohne PIN
 - Geändert: **PIN nur noch bei Adressen mit Port 8090** (SDR-Zentrale); sonst keine Abfrage, nur optionaler Knopf „PIN“

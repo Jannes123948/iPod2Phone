@@ -60,11 +60,14 @@ jobs:
         run: |
           # Release-Notizen (Changelog + Funktionsübersicht) aus docs/releases/<tag>.md, sonst Standardtext.
           NOTES="docs/releases/$GITHUB_REF_NAME.md"
+          # Codename aus der App (Settings.codename) in den Titel übernehmen.
+          CODENAME=$(sed -n 's/.*static let codename = "\(.*\)".*/\1/p' iPod2Phone/Settings.swift)
+          TITLE="iPod2Phone $GITHUB_REF_NAME${CODENAME:+ „${CODENAME}“}"
           if [ -f "$NOTES" ]; then
             gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa \
-              --title "iPod2Phone $GITHUB_REF_NAME" --notes-file "$NOTES"
+              --title "$TITLE" --notes-file "$NOTES"
           else
             gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa \
-              --title "iPod2Phone $GITHUB_REF_NAME" \
+              --title "$TITLE" \
               --notes "Unsignierte IPA für iOS 12+. Installation z. B. mit Sideloadly oder AltStore (signiert mit deiner Apple-ID)."
           fi

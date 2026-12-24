@@ -221,6 +221,9 @@ enum Settings {
     static var version: String {
         return Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
+
+    /// Codename des Releases (Einstellungen → Codename). Der Workflow liest ihn von hier für den Release-Titel.
+    static let codename = "Nordlicht"
 }
 
 /// Klick-Geräusch + Vibration für das Click Wheel.
