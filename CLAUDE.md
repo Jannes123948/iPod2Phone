@@ -156,6 +156,8 @@ Modell per `uname` (`iPhoneX,Y`):
 - Pis per SSH: Schlüssel `~/.ssh/ipod2phone_pi` (root@10.0.10.25 „JannesPI“, root@10.0.0.20 „urbackupraspi“, beide Pi 5 mit
   SDR-Zentrale). Passwörter nirgends speichern. Auf den Pis laufen viele Dienste – nur lesend arbeiten, Stick nicht ungefragt umschalten.
 - Holo: Lichtkegel + 9 Strahlen von der Unterkante (`HoloStage` `beam`/`rays`/`source`), iPod dafür kleiner (Platz unten 8 % H).
+- Leiste oben: `ScreenView.slimToolbar` = dünn, nach der Breite bemessen (Wetter, Radar, Wiedergabe beim nano). Beim nano Schrift und
+  Symbole nie nach der Bildschirmhöhe bemessen (`unit` in `NowPlayingScreen.layoutSubviews`), sonst rutscht Text unter die Leiste.
 - Performance: Listen-Cover laden im Hintergrund (`ArtworkCache.cached` / `listQueue` mit `autoreleaseFrequency: .workItem`, `autoreleasepool` beim Verkleinern,
   `DispatchWorkItem` je Zelle wird beim Neubelegen abgebrochen – ohne das stürzte 0.0.7 nach ~1,5 min Scrollen ab), `MenuCell.setCurrent`
   ändert nur Farben; `CADisableMinimumFrameDurationOnPhone` + `CADisplayLink.preferMaxFrameRate()` (bis 120 Hz).

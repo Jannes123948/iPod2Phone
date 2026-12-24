@@ -13,7 +13,15 @@ class ScreenView: UIView {
         }
     }
 
-    var toolbarHeight: CGFloat { return showsToolbar ? round(max(34, bounds.height * 0.135)) : 0 }
+    /// Dünne Leiste, nach der Breite bemessen (Wetter, Wiedergabe beim nano) – nach der Höhe würde sie
+    /// auf dem hohen nano-Bildschirm viel zu dick.
+    var slimToolbar: Bool { return false }
+
+    var toolbarHeight: CGFloat {
+        guard showsToolbar else { return 0 }
+        if slimToolbar { return round(max(32, min(38, bounds.width * 0.11))) }
+        return round(max(34, bounds.height * 0.135))
+    }
 
     /// Bereich unterhalb der Toolbar.
     var contentRect: CGRect {
@@ -66,6 +74,12 @@ final class ActionButton: UIButton {
     var handler: (() -> Void)?
     var isActive = false { didSet { applyTint() } }
     var idleColor: UIColor = .gray { didSet { applyTint() } }
+    /// Tastfläche über den sichtbaren Rahmen hinaus vergrößern.
+    var hitMargin: CGSize = .zero
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        return bounds.insetBy(dx: -hitMargin.width, dy: -hitMargin.height).contains(point)
+    }
 
     init(image: UIImage, handler: (() -> Void)? = nil) {
         self.handler = handler
@@ -139,9 +153,13 @@ final class ToolbarView: UIView {
         separator.frame = CGRect(x: 0, y: h - 0.5, width: bounds.width, height: 0.5)
         CATransaction.commit()
 
-        let size = round(h * 0.62)
+        // Mindestens 26 pt, sonst werden die Symbole (24 pt breit) in der dünnen Leiste verkleinert.
+        let size = min(h, max(26, round(h * 0.62)))
         let pad = round(h * 0.35)
         let y = (h - size) / 2
+        // Tastfläche: volle Leistenhöhe, seitlich bis zur Mitte des Abstands (überlappt nie den Nachbarn).
+        let margin = CGSize(width: floor(pad / 2), height: y)
+        ([backButton] + leftButtons + rightButtons).forEach { $0.hitMargin = margin }
         backButton.frame = CGRect(x: pad, y: y, width: size, height: size)
         var x = backButton.frame.maxX + pad
         for b in leftButtons {

@@ -146,6 +146,7 @@ final class NowPlayingScreen: ScreenView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var title: String { return L("Wird wiedergegeben") }
+    override var slimToolbar: Bool { return touchControls }
 
     override func willAppear() {
         refreshItem()
@@ -508,6 +509,9 @@ final class NowPlayingScreen: ScreenView {
         super.layoutSubviews()
         let c = contentRect
         let W = c.width, H = c.height
+        // Maß für Schrift und kleine Symbole. nano: hoher, schmaler Bildschirm → nach der Breite, sonst wird der
+        // Text höher als das Cover und rutscht oben unter die Leiste mit den Symbolen.
+        let unit = touchControls ? min(H, W * 0.95) : H
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         background.frame = bounds
@@ -521,14 +525,14 @@ final class NowPlayingScreen: ScreenView {
         let controlsH = touchControls ? max(40, round(H * 0.13)) : 0
         [prevButton, playButton, nextButton].forEach { $0.isHidden = !touchControls }
         if touchControls {
-            let b = round(controlsH * 0.8)
+            let b = min(round(controlsH * 0.8), round(W * 0.19))
             let cy = dots.frame.minY - controlsH + (controlsH - b) / 2
             playButton.frame = CGRect(x: round((W - b) / 2), y: cy, width: b, height: b)
             prevButton.frame = CGRect(x: playButton.frame.minX - b * 1.9, y: cy, width: b, height: b)
             nextButton.frame = CGRect(x: playButton.frame.maxX + b * 0.9, y: cy, width: b, height: b)
         }
         let rowY = dots.frame.minY - controlsH - rowH
-        let timeFont = UIFont.monospacedDigitSystemFont(ofSize: max(12, round(H * 0.048)), weight: .regular)
+        let timeFont = UIFont.monospacedDigitSystemFont(ofSize: max(12, round(unit * 0.048)), weight: .regular)
         elapsedLabel.font = timeFont
         remainingLabel.font = timeFont
         // Bei Titeln ab 1 Stunde (z. B. Hörbücher) braucht die Zeit "-0:00:00".
@@ -537,7 +541,7 @@ final class NowPlayingScreen: ScreenView {
         let pad = round(W * 0.05)
         elapsedLabel.frame = CGRect(x: pad, y: rowY, width: labelW, height: rowH)
         remainingLabel.frame = CGRect(x: W - pad - labelW, y: rowY, width: labelW, height: rowH)
-        let iconH = rowH * 0.5
+        let iconH = min(rowH, max(22, round(unit * 0.1))) * 0.5
         speakerLow.frame = CGRect(x: pad, y: rowY + (rowH - iconH) / 2, width: iconH, height: iconH)
         speakerHigh.frame = CGRect(x: W - pad - iconH * 1.3, y: rowY + (rowH - iconH) / 2, width: iconH * 1.3, height: iconH)
         if elapsedLabel.isHidden {
@@ -548,7 +552,7 @@ final class NowPlayingScreen: ScreenView {
 
         // Liedtext
         lyricsView.frame = CGRect(x: 0, y: c.minY, width: W, height: rowY - c.minY - 4)
-        let lyricsSize = max(13, round(H * 0.05))
+        let lyricsSize = max(13, round(unit * 0.05))
         if lyricsFont.pointSize != lyricsSize {
             lyricsFont = UIFont.systemFont(ofSize: lyricsSize)
             renderLyrics()
@@ -579,18 +583,19 @@ final class NowPlayingScreen: ScreenView {
         // Text rechts
         let textX = artX + side + round(W * 0.07)
         let textW = W - textX - pad
-        titleLabel.font = UIFont.systemFont(ofSize: max(14, round(H * 0.06)), weight: .bold)
-        artistLabel.font = UIFont.systemFont(ofSize: max(12, round(H * 0.05)), weight: .regular)
+        titleLabel.font = UIFont.systemFont(ofSize: max(14, round(unit * 0.06)), weight: .bold)
+        artistLabel.font = UIFont.systemFont(ofSize: max(12, round(unit * 0.05)), weight: .regular)
         albumLabel.font = artistLabel.font
-        countLabel.font = UIFont.monospacedDigitSystemFont(ofSize: max(12, round(H * 0.05)), weight: .regular)
+        countLabel.font = UIFont.monospacedDigitSystemFont(ofSize: max(12, round(unit * 0.05)), weight: .regular)
         let fit = CGSize(width: textW, height: .greatestFiniteMagnitude)
         let th = min(ceil(titleLabel.sizeThatFits(fit).height), ceil(titleLabel.font.lineHeight * 2.2))
         let lh = ceil(artistLabel.font.lineHeight)
-        let gap = round(H * 0.012)
-        ratingLabel.font = UIFont.systemFont(ofSize: max(12, round(H * 0.05)))
+        let gap = round(unit * 0.012)
+        ratingLabel.font = UIFont.systemFont(ofSize: max(12, round(unit * 0.05)))
         let ratingH = hasRating ? lh : 0
         let total = th + gap + lh + lh + ratingH + gap * 3 + lh
-        var y = artY + (side - total) / 2
+        // Nie über den Rand der Leiste hinaus nach oben.
+        var y = max(c.minY + 4, artY + (side - total) / 2)
         titleLabel.frame = CGRect(x: textX, y: y, width: textW, height: th); y += th + gap
         artistLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh); y += lh
         albumLabel.frame = CGRect(x: textX, y: y, width: textW, height: lh); y += lh

@@ -767,6 +767,7 @@ final class RadarScreen: ScreenView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var title: String { return L("Radar") }
+    override var slimToolbar: Bool { return true }
     override var allowsSwipeBack: Bool { return false }
 
     override func willAppear() {
@@ -832,6 +833,7 @@ final class WeatherScreen: ScreenView, UIScrollViewDelegate {
     deinit { stationTimer?.invalidate() }
 
     override var title: String { return L("Wetter") }
+    override var slimToolbar: Bool { return true }
 
     override func willAppear() {
         let s = WeatherService.shared
