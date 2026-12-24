@@ -514,7 +514,7 @@ final class RadioScreen: ScreenView {
         speakerHigh.frame = CGRect(x: W - pad - iconH * 1.3, y: rowY + (rowH - iconH) / 2, width: iconH * 1.3, height: iconH)
         slider.frame = CGRect(x: speakerLow.frame.maxX + 10, y: rowY,
                               width: speakerHigh.frame.minX - speakerLow.frame.maxX - 20, height: rowH)
-        let btn = max(36, round(H * 0.13))
+        let btn = max(36, min(round(H * 0.13), round(W * 0.2)))   // nano: ⏮/⏭ bleiben im Bild
         let btnY = rowY - btn - round(H * 0.02)
         playButton.frame = CGRect(x: round((W - btn) / 2), y: btnY, width: btn, height: btn)
         prevButton.frame = CGRect(x: playButton.frame.minX - btn * 1.6, y: btnY, width: btn, height: btn)

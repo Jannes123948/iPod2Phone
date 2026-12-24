@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (privat): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0`, `v0.1.1`, `v0.1.2` „Nordlicht“ (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0`, `v0.1.1`, `v0.1.2` „Nordlicht“, `v0.1.3` „Polarstern“ (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -158,7 +158,7 @@ Modell per `uname` (`iPhoneX,Y`):
 - Pis per SSH: Schlüssel `~/.ssh/ipod2phone_pi` (root@10.0.10.25 „JannesPI“, root@10.0.0.20 „urbackupraspi“, beide Pi 5 mit
   SDR-Zentrale). Passwörter nirgends speichern. Auf den Pis laufen viele Dienste – nur lesend arbeiten, Stick nicht ungefragt umschalten.
 - Holo: Lichtkegel + 9 Strahlen von der Unterkante (`HoloStage` `beam`/`rays`/`source`), iPod dafür kleiner (Platz unten 8 % H).
-- Leiste oben: `ScreenView.slimToolbar` = dünn, nach der Breite bemessen (Wetter, Radar, Wiedergabe beim nano). Beim nano Schrift und
+- Leiste oben: `ScreenView.slimToolbar` = dünn, nach der Breite bemessen (nano: überall; classic: nur Wetter, Radar). Beim nano Schrift und
   Symbole nie nach der Bildschirmhöhe bemessen (`unit` in `NowPlayingScreen.layoutSubviews`), sonst rutscht Text unter die Leiste.
 - Performance: Listen-Cover laden im Hintergrund (`ArtworkCache.cached` / `listQueue` mit `autoreleaseFrequency: .workItem`, `autoreleasepool` beim Verkleinern,
   `DispatchWorkItem` je Zelle wird beim Neubelegen abgebrochen – ohne das stürzte 0.0.7 nach ~1,5 min Scrollen ab), `MenuCell.setCurrent`
@@ -203,3 +203,4 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.1.0** – Wetter-App (DWD + Wittboy je Wert), Senderliste je Pi, dünne Signalbalken, Pi-Lautsprecher stumm.
 - **0.1.1** – Weltradio (eigener Radio-Dienst auf dem Pi, Port 8120, ohne PIN) im Radio-Menü, PIN nur noch bei Port 8090.
 - **0.1.2 „Nordlicht“** – dünne Leiste in Wetter/Radar, nano-Wiedergabe ohne Überlagerung (Schrift nach Breite), Codename in den Einstellungen.
+- **0.1.3 „Polarstern“** – nano: dünne Leiste überall, mehr Zeilen in den Listen, Radio-Tasten nach Breite begrenzt.

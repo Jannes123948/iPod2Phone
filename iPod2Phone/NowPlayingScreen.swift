@@ -146,7 +146,6 @@ final class NowPlayingScreen: ScreenView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var title: String { return L("Wird wiedergegeben") }
-    override var slimToolbar: Bool { return touchControls }
 
     override func willAppear() {
         refreshItem()

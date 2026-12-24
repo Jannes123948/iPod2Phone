@@ -182,7 +182,8 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
         letterBadge.frame = CGRect(x: tableView.frame.maxX - badge - 10, y: tableView.frame.midY - badge / 2,
                                    width: badge, height: badge)
         bringSubviewToFront(letterBadge)
-        let rowsVisible: CGFloat = showsToolbar ? 6.6 : 7.2
+        // Dünne Leiste: mehr Platz für die Liste → mehr Zeilen statt höherer Zeilen.
+        let rowsVisible: CGFloat = showsToolbar && !slimToolbar ? 6.6 : 7.2
         let rh = max(30, floor(c.height / rowsVisible))
         if c.height > 0, tableView.rowHeight != rh {
             tableView.rowHeight = rh

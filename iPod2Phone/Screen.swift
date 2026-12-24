@@ -13,9 +13,9 @@ class ScreenView: UIView {
         }
     }
 
-    /// Dünne Leiste, nach der Breite bemessen (Wetter, Wiedergabe beim nano) – nach der Höhe würde sie
-    /// auf dem hohen nano-Bildschirm viel zu dick.
-    var slimToolbar: Bool { return false }
+    /// Dünne Leiste, nach der Breite bemessen: beim nano überall (nach der Höhe würde sie auf dem hohen
+    /// Bildschirm viel zu dick), beim classic nur in Wetter und Radar.
+    var slimToolbar: Bool { return Settings.deviceModel == .nano }
 
     var toolbarHeight: CGFloat {
         guard showsToolbar else { return 0 }

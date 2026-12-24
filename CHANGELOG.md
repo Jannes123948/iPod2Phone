@@ -2,6 +2,10 @@
 
 Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
 
+## 0.1.3 „Polarstern“
+- Geändert: iPod nano – dünne Leiste mit dem Zurück-Pfeil jetzt überall (Menüs, Cover Flow, Radio, Uhr, Stoppuhr, Blöcke), mehr Zeilen in den Listen
+- Geändert: iPod nano, Radio – Größe der Tasten ⏮/⏯/⏭ begrenzt, damit sie auf schmalen Bildschirmen im Bild bleiben
+
 ## 0.1.2 „Nordlicht“
 - Geändert: Wetter und Radar – dünne Leiste mit dem Zurück-Pfeil
 - Behoben: iPod nano, Wiedergabe – Titel rutschte oben unter die Leiste, Tastflächen der Symbole überlappten; Schrift passt jetzt zur Breite
