@@ -223,7 +223,7 @@ enum Settings {
     }
 
     /// Codename des Releases (Einstellungen → Codename). Der Workflow liest ihn von hier für den Release-Titel.
-    static let codename = "Leuchtturm"
+    static let codename = "Fernweh"
 }
 
 /// Klick-Geräusch + Vibration für das Click Wheel.

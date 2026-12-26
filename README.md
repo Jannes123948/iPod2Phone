@@ -38,7 +38,7 @@ Eine iPod-classic-artige Musik-App für **iOS 12+** mit Click Wheel, die deine M
 - **PIN**: Bei der SDR-Zentrale (Port 8090) nötig, bei Weltradio nur, wenn dort eine PIN oder ein Passwort vergeben ist.
   Bei **Eigene Adresse** speichert die App Adresse und – freiwillig – die PIN gleich mit (PIN im Schlüsselbund)
 - **Wetter**: Wetter-App wie unter iOS (aktuell, stündlich, 10 Tage, DWD-Niederschlagsradar, Kacheln); Werte einzeln
-  von der eigenen Station (Wittboy) oder vom DWD
+  von der eigenen Station (Wittboy) oder vom DWD, unterwegs automatisch alles vom DWD
 - **Zuletzt hinzugefügt** (Hauptmenü): neueste Alben/Titel zuerst, mit Datum („Heute“, „Gestern“, „Vor 3 Tagen“, …)
 - **Stil „Holo“**: der normale iPod flach in 2D als durchsichtiges, leuchtendes Hologramm (Umriss, Glaskante,
   Zeilenraster, Abtastlinie, Lichtstrahlen von unten); Hintergrund- und Holo-Farbe wählbar, Animation abschaltbar

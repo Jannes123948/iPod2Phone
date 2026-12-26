@@ -4,7 +4,7 @@ iPod-classic-artige Musik-App für **iOS 12+** (UIKit, Swift 5). Greift über di
 Sprache der App, der Commits und der Kommunikation mit dem Nutzer: **Deutsch**.
 
 - Repo (**öffentlich!** – nichts Privates hineinschreiben): https://github.com/Jannes123948/iPod2Phone
-- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0`, `v0.1.1`, `v0.1.3` „Polarstern“, `v0.1.4` „Leuchtturm“ (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
+- Releases: `v0.0.1`, `v0.0.2`, `v0.0.2.5`, `v0.0.3`, `v0.0.3.1`, `v0.0.4`, `v0.0.5`, `v0.0.5.1`, `v0.0.5.2`, `v0.0.6`, `v0.0.6.1`, `v0.0.6.2`, `v0.0.7`, `v0.0.8`, `v0.0.8.1`, `v0.0.9`, `v0.0.9.1`, `v0.1.0`, `v0.1.1`, `v0.1.3` „Polarstern“, `v0.1.4` „Leuchtturm“, `v0.1.5` „Fernweh“ (aktuell) – je mit unsignierter `iPod2Phone.ipa` (~16 MB)
 - Lokal: Git + GitHub CLI installiert (`gh` als Jannes123948 angemeldet). In PowerShell ggf. PATH neu laden:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
 - Python 3.12 + Pillow sind installiert (per winget, nur Benutzer): `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" tools/gen_pbxproj.py .`
@@ -207,3 +207,4 @@ Modell per `uname` (`iPhoneX,Y`):
 - **0.1.2 „Nordlicht“** (ohne eigenes Release, in 0.1.3 enthalten) – dünne Leiste in Wetter/Radar, nano-Wiedergabe ohne Überlagerung (Schrift nach Breite), Codename in den Einstellungen.
 - **0.1.3 „Polarstern“** – nano: dünne Leiste überall, mehr Zeilen in den Listen, Radio-Tasten nach Breite begrenzt.
 - **0.1.4 „Leuchtturm“** – Weltradio: Kurzwelle, Amateurfunk, Frequenz von Hand mit Spektrum, Aufnahmen, Suche, Anmeldung; Server durch Weltempfänger 0.0.8 ersetzt.
+- **0.1.5 „Fernweh“** – unterwegs: Wetter automatisch vom DWD, Pi-Radio ausgegraut; Wetter-Pi (`PiRadio.hubURL`) unabhängig von Weltradio.

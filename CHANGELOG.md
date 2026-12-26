@@ -2,6 +2,13 @@
 
 Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
 
+## 0.1.5 „Fernweh“
+- Neu: Unterwegs kommen alle Wetterwerte automatisch vom DWD, zu Hause wieder von der Wittboy
+- Neu: Radio-Menü – ist der Raspberry Pi nicht erreichbar, sind Weltradio, DAB+ und UKW ausgegraut; Internetradio geht immer
+- Geändert: Wetter wartet nur noch etwa 4 statt bis zu 30 Sekunden auf den Pi
+- Behoben: Nach dem Verlassen des Hauses blieben alte Wittboy-Werte stehen
+- Behoben: Nach dem Öffnen von Weltradio kam das Wetter auch zu Hause nur noch vom DWD
+
 ## 0.1.4 „Leuchtturm“
 - Neu: Weltradio mit **Kurzwelle & AM** und **Amateurfunk**, Sendersuche, Anmeldung mit PIN oder Passwort, Knopf zur Webseite
 - Neu: **Frequenz von Hand** (Rad, Tasten oder eintippen) mit Spektrum zum Antippen, auch für UKW
