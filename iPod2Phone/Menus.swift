@@ -393,6 +393,7 @@ enum Menus {
                     .onSelect { _ in
                         ArtworkCache.clear()
                         LyricsService.clearCache()
+                        PiRadio.clearDownloads()
                         cacheCleared = true
                     },
                 MenuItem(L("Version"))

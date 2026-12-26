@@ -35,7 +35,7 @@
 		<string>arm64</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Radio über den eigenen Raspberry Pi mit SDR-Stick (DAB+ und UKW) im Heimnetz.</string>
+	<string>Radio über den eigenen Raspberry Pi mit SDR-Stick (DAB+, UKW, Kurzwelle) im Heimnetz.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoadsForMedia</key>

@@ -2,6 +2,12 @@
 
 Alle Versionen von iPod2Phone. Ausführliche Notizen inkl. Funktionsübersicht je Release: `docs/releases/`.
 
+## 0.1.4 „Leuchtturm“
+- Neu: Weltradio mit **Kurzwelle & AM** und **Amateurfunk**, Sendersuche, Anmeldung mit PIN oder Passwort, Knopf zur Webseite
+- Neu: **Frequenz von Hand** (Rad, Tasten oder eintippen) mit Spektrum zum Antippen, auch für UKW
+- Neu: **Aufnehmen** (15 s rückwirkend), Aufnahmen anhören, teilen und löschen
+- Server: `server/weltradio/` ersetzt durch den neueren **Weltempfänger** 0.0.8 (`server/weltempfaenger/`), liegt mit Webseite im Release
+
 ## 0.1.3 „Polarstern“
 - Geändert: iPod nano – dünne Leiste mit dem Zurück-Pfeil jetzt überall (Menüs, Cover Flow, Radio, Uhr, Stoppuhr, Blöcke), mehr Zeilen in den Listen
 - Geändert: iPod nano, Radio – Größe der Tasten ⏮/⏯/⏭ begrenzt, damit sie auf schmalen Bildschirmen im Bild bleiben

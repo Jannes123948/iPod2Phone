@@ -15,20 +15,23 @@ enum PiRadio {
     struct Host {
         let name: String
         let address: String
-        /// Eigener Radio-Dienst (Weltradio): feste Senderliste, kein Suchlauf.
-        var fixedList = false
     }
 
     static let hosts = [Host(name: "Jannes-Pi", address: "http://10.0.10.25:8090"),
                         Host(name: "Lars-Pi", address: "http://10.0.0.20:8090"),
-                        Host(name: "Weltradio", address: "http://10.0.10.25:8120", fixedList: true)]
+                        Host(name: "Weltradio", address: "http://10.0.10.25:8120")]
     static let defaultAddress = hosts[0].address
     static let weltradio = hosts[2]
 
-    /// Der gewählte Dienst hat eine feste Senderliste (Weltradio): kein Suchlauf.
-    static var hasFixedList: Bool {
-        return hosts.first { $0.address == address }?.fixedList ?? false
+    /// Zuletzt benutzter Weltempfänger-Server (Radio → Weltradio). Eigene Server meldet `status` selbst
+    /// (`"zentrale": "Weltempfänger"`), sonst gilt der auf dem Jannes-Pi.
+    private(set) static var weltAddress: String {
+        get { return UserDefaults.standard.string(forKey: "weltAddress") ?? weltradio.address }
+        set { UserDefaults.standard.set(newValue, forKey: "weltAddress") }
     }
+
+    /// Der gewählte Dienst ist ein Weltempfänger (Kurzwelle, Amateurfunk, Frequenz von Hand, Aufnahmen).
+    static var isWelt: Bool { return address == weltAddress || address == weltradio.address }
 
     /// Die PIN der SDR-Zentrale wird nur bei Adressen mit Port 8090 verlangt.
     /// Bei allen anderen (z. B. Weltradio, Port 8120) ist sie optional (Knopf „PIN“ in den Pi-Einstellungen).
@@ -55,8 +58,15 @@ enum PiRadio {
 
     /// PIN der SDR-Zentrale – je Pi eine eigene (im Schlüsselbund, nicht in den Einstellungen).
     static var pin: String? {
-        get { return Keychain.get("sdrZentralePIN-" + (baseURL?.host ?? "")) }
-        set { Keychain.set(newValue, for: "sdrZentralePIN-" + (baseURL?.host ?? "")) }
+        get { return Keychain.get(pinKey) }
+        set { Keychain.set(newValue, for: pinKey) }
+    }
+
+    /// SDR-Zentrale und Weltempfänger können auf demselben Pi laufen, haben aber jeder eine eigene PIN.
+    private static var pinKey: String {
+        let host = baseURL?.host ?? ""
+        guard let port = baseURL?.port, port != 8090 else { return "sdrZentralePIN-" + host }
+        return "sdrZentralePIN-\(host):\(port)"
     }
 
     static var baseURL: URL? {
@@ -99,6 +109,11 @@ enum PiRadio {
             return Signal(db: db, bars: bars ?? [6.0, 12, 18, 24, 30].filter { db >= $0 }.count, label: "Pilot")
         }
 
+        /// Kurzwelle und Amateurfunk (Schwellen wie beim Weltempfänger).
+        static func welt(_ db: Double, bars: Int? = nil) -> Signal {
+            return Signal(db: db, bars: bars ?? [10.0, 15, 20, 30, 40].filter { db >= $0 }.count, label: "Signal")
+        }
+
         /// "▂▃▄ 13 dB" für Listen.
         var text: String {
             let glyphs = ["▂", "▃", "▄", "▅", "▆"]
@@ -127,6 +142,8 @@ enum PiRadio {
     struct Stations {
         var dab: [DABChannel] = []
         var fm: [(station: RadioStation, signal: Signal)] = []
+        /// Weltempfänger: Lang-, Mittel- und Kurzwelle (`rundfunk`) und Amateurfunk (`funk`).
+        var welt: [(station: RadioStation, signal: Signal?, art: String)] = []
 
         /// Alle DAB+-Sender einmal (gleicher Name in mehreren Kanälen → bestes Signal), bestes Signal zuerst.
         var dabByStrength: [(station: RadioStation, signal: Signal?)] {
@@ -162,7 +179,7 @@ enum PiRadio {
 
     static func loadStations(_ completion: @escaping (Stations?) -> Void) {
         let forAddress = address
-        request("GET", "/api/digitalradio/sdr?action=stations", body: nil, auth: false) { result in
+        request("GET", "/api/digitalradio/sdr?action=stations", body: nil, auth: true) { result in
             switch result {
             case .failure(let f):
                 lastError = f.message
@@ -203,6 +220,12 @@ enum PiRadio {
                                          sid: nil, mhz: mhz, dabName: nil)
                     list.fm.append((station: s, signal: Signal.fm((u["pilot"] as? NSNumber)?.doubleValue ?? 0)))
                 }
+                for w in (json["welt"] as? [[String: Any]]) ?? [] {
+                    guard let mhz = (w["freq"] as? NSNumber)?.doubleValue, let mode = w["mode"] as? String else { continue }
+                    let s = weltStation(mhz: mhz, mode: mode, name: w["name"] as? String, group: w["gruppe"] as? String)
+                    let db = (w["db"] as? NSNumber)?.doubleValue
+                    list.welt.append((station: s, signal: db.map { Signal.welt($0) }, art: w["art"] as? String ?? ""))
+                }
                 list.dab.sort { ($0.signal?.db ?? -99) > ($1.signal?.db ?? -99) }
                 list.fm.sort { $0.signal.db > $1.signal.db }
                 return list
@@ -233,9 +256,21 @@ enum PiRadio {
         /// Lauftext (DAB+ DLS) bzw. Radiotext / „Interpret - Titel“ (UKW).
         var text: String?
         var listeners = 0
+        // Nur Weltempfänger:
+        /// PIN oder Passwort nötig, dieses iPhone ist noch nicht angemeldet.
+        var locked = false
+        var stick = true
+        var error = ""
+        var canRecord = false
+        /// Beginn der laufenden Aufnahme (nil = es wird nichts aufgenommen).
+        var recordingSince: Date?
+        /// Zuletzt beendete Aufnahme und warum (leer = von Hand beendet).
+        var lastRecordingID = 0
+        var lastRecordingReason = ""
     }
 
     static func status(_ completion: @escaping (Status?) -> Void) {
+        let forAddress = address
         request("GET", "/api/digitalradio/sdr?action=status", body: nil, auth: false) { result in
             guard case .success(let j) = result else { return completion(nil) }
             var s = Status()
@@ -243,6 +278,18 @@ enum PiRadio {
             s.busy = j["busy"] as? Bool ?? false
             s.otherMode = j["betrieb"] as? String ?? ""
             s.listeners = (j["listeners"] as? NSNumber)?.intValue ?? 0
+            if j["zentrale"] as? String == "Weltempfänger", weltAddress != forAddress { weltAddress = forAddress }
+            s.locked = j["gesperrt"] as? Bool ?? false
+            s.stick = j["stick"] as? Bool ?? true
+            s.error = j["error"] as? String ?? ""
+            s.canRecord = j["aufnahme_moeglich"] as? Bool ?? false
+            if let rec = j["aufnahme"] as? [String: Any] {
+                s.recordingSince = Date(timeIntervalSinceNow: -((rec["sekunden"] as? NSNumber)?.doubleValue ?? 0))
+            }
+            if let last = j["letzte_aufnahme"] as? [String: Any] {
+                s.lastRecordingID = (last["id"] as? NSNumber)?.intValue ?? 0
+                s.lastRecordingReason = last["grund"] as? String ?? ""
+            }
             if let scan = j["scan"] as? [String: Any] {
                 s.scanRunning = scan["running"] as? Bool ?? false
                 s.scanPercent = (scan["pct"] as? NSNumber)?.intValue ?? 0
@@ -252,7 +299,11 @@ enum PiRadio {
             if let now = j["now"] as? [String: Any] {
                 let bars = (now["bars"] as? NSNumber)?.intValue
                 if let db = (now["snr"] as? NSNumber)?.doubleValue {
-                    s.signal = (now["snr_label"] as? String) == "Pilot" ? Signal.fm(db, bars: bars) : Signal.dab(db, bars: bars)
+                    switch now["snr_label"] as? String {
+                    case "Pilot": s.signal = Signal.fm(db, bars: bars)
+                    case "Signal": s.signal = Signal.welt(db, bars: bars)
+                    default: s.signal = Signal.dab(db, bars: bars)
+                    }
                 }
                 let t = (now["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 s.text = t.isEmpty ? nil : t
@@ -265,12 +316,24 @@ enum PiRadio {
 
     struct Failure: Error {
         let message: String
+        /// HTTP-Status (429 = zu schnell umgeschaltet), 0 = keine Antwort.
+        var code = 0
     }
 
+    /// Eingestellter Sender: Stream und ob der Server ohne Unterbrechung umgestellt hat (Kurzwelle, bis 70 kHz daneben).
+    struct Tuned {
+        let url: URL
+        let seamless: Bool
+    }
+
+    /// Kennung dieses iPhones beim Weltempfänger, damit ein Senderwechsel nicht als neuer Zuhörer zählt.
+    private static let listenerID = "ipod2phone-" + UUID().uuidString.prefix(12).lowercased()
+
     /// Stick auf Radio schalten (vorige Betriebsart merkt sich die Zentrale) und Sender einstellen.
-    static func tune(_ s: RadioStation, completion: @escaping (Result<URL, Failure>) -> Void) {
+    static func tune(_ s: RadioStation, completion: @escaping (Result<Tuned, Failure>) -> Void) {
         guard let base = baseURL else { return completion(.failure(Failure(message: L("Pi-Adresse ungültig")))) }
         let dab = s.source == RadioStation.piDAB
+        if isWelt { return tuneWelt(s, base: base, completion: completion) }
         let stream = base.appendingPathComponent(dab ? "api/radio/dab.mp3" : "api/radio/stream.mp3")
         enter { r in
             if case .failure(let f) = r { return completion(.failure(f)) }
@@ -281,10 +344,29 @@ enum PiRadio {
                 case .success:
                     // Ton nur auf dem iPhone: Der Lautsprecher am Pi folgt sonst jedem Senderwechsel mit.
                     request("POST", "/api/lautsprecher", body: ["quelle": ""], auth: true) { _ in
-                        completion(.success(stream))
+                        completion(.success(Tuned(url: stream, seamless: false)))
                     }
                 case .failure(let f): completion(.failure(f))
                 }
+            }
+        }
+    }
+
+    /// Weltempfänger: kein Umschalten der Betriebsart, ein Stream für alle Bänder.
+    private static func tuneWelt(_ s: RadioStation, base: URL, completion: @escaping (Result<Tuned, Failure>) -> Void) {
+        let body: [String: Any]
+        switch s.source {
+        case RadioStation.piDAB: body = ["band": "dab", "channel": s.kanal ?? "", "sid": s.sid ?? ""]
+        case RadioStation.piWelt: body = ["band": "welt", "freq": s.mhz ?? 0, "mode": s.mode ?? "am"]
+        default: body = ["band": "fm", "freq": s.mhz ?? 0]
+        }
+        guard let stream = URL(string: base.absoluteString + "/stream.mp3?h=" + listenerID) else {
+            return completion(.failure(Failure(message: L("Pi-Adresse ungültig"))))
+        }
+        request("POST", "/api/tune", body: body, auth: true) { r in
+            switch r {
+            case .success(let j): completion(.success(Tuned(url: stream, seamless: j["nahtlos"] as? Bool ?? false)))
+            case .failure(let f): completion(.failure(f))
             }
         }
     }
@@ -318,6 +400,19 @@ enum PiRadio {
 
     /// Suchlauf starten ("dab" läuft im Hintergrund mit Fortschritt, "fm" dauert ~30 s).
     static func scan(band: String, completion: @escaping (Failure?) -> Void) {
+        if isWelt {
+            // Der Weltempfänger sucht nur, wenn niemand zuhört: erst selbst aufhören, dann merkt er es nach ~1 s.
+            let listening = RadioPlayer.shared.station?.isPi == true
+            if listening { RadioPlayer.shared.stop() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (listening ? 2.5 : 0)) {
+                let body: [String: Any] = band == "welt" ? ["was": "welt"] : [:]
+                request("POST", "/api/scan", body: body, auth: true) { r in
+                    if case .failure(let f) = r { return completion(f) }
+                    completion(nil)
+                }
+            }
+            return
+        }
         enter { r in
             if case .failure(let f) = r { return completion(f) }
             request("POST", "/api/digitalradio/sdr?action=scan", body: ["band": band], auth: true) { r in
@@ -333,7 +428,7 @@ enum PiRadio {
 
     // MARK: HTTP
 
-    private static let session: URLSession = {
+    static let session: URLSession = {
         let c = URLSessionConfiguration.default
         c.httpCookieStorage = HTTPCookieStorage.shared
         c.httpShouldSetCookies = true
@@ -342,7 +437,7 @@ enum PiRadio {
     }()
 
     /// JSON-Anfrage; bei `auth` und 401 einmal mit der PIN anmelden und wiederholen. Antwort auf dem Main-Thread.
-    private static func request(_ method: String, _ path: String, body: [String: Any]?, auth: Bool, retried: Bool = false,
+    static func request(_ method: String, _ path: String, body: [String: Any]?, auth: Bool, retried: Bool = false,
                                 completion: @escaping (Result<[String: Any], Failure>) -> Void) {
         func done(_ r: Result<[String: Any], Failure>) {
             DispatchQueue.main.async { completion(r) }
@@ -364,7 +459,8 @@ enum PiRadio {
             let json = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
             if code == 401 && auth && !retried {
                 guard let pin = pin, !pin.isEmpty else {
-                    return done(.failure(Failure(message: L("PIN der SDR-Zentrale fehlt"))))
+                    return done(.failure(Failure(message: isWelt ? L("Bitte bei Weltradio anmelden")
+                                                                 : L("PIN der SDR-Zentrale fehlt"), code: code)))
                 }
                 request("POST", "/api/login", body: ["pin": pin], auth: false) { r in
                     switch r {
@@ -377,11 +473,13 @@ enum PiRadio {
                 return
             }
             guard (200..<300).contains(code) else {
-                if path == "/api/login" && code == 403 {
-                    return done(.failure(Failure(message: L("Falsche PIN"))))
-                }
                 let detail = (json["error"] as? String) ?? (json["detail"] as? String)
-                return done(.failure(Failure(message: detail ?? "\(L("Fehler vom Pi")) (\(code))")))
+                if path == "/api/login" && code == 403 {
+                    // Weltempfänger sperrt nach 5 Fehlversuchen: eine falsche PIN nicht immer wieder schicken.
+                    if isWelt { PiRadio.pin = nil }
+                    return done(.failure(Failure(message: isWelt ? detail ?? L("Falsche PIN") : L("Falsche PIN"), code: code)))
+                }
+                return done(.failure(Failure(message: detail ?? "\(L("Fehler vom Pi")) (\(code))", code: code)))
             }
             done(.success(json))
         }.resume()
@@ -393,8 +491,15 @@ enum PiRadio {
 extension RadioStation {
     static let piDAB = "pi-dab"
     static let piUKW = "pi-ukw"
+    /// Kurzwelle, AM und Amateurfunk über den Weltempfänger.
+    static let piWelt = "pi-welt"
+    /// Vom Weltempfänger geladene Aufnahme (Datei auf dem iPhone).
+    static let recording = "aufnahme"
 
-    var isPi: Bool { return source == RadioStation.piDAB || source == RadioStation.piUKW }
+    var isPi: Bool {
+        return source == RadioStation.piDAB || source == RadioStation.piUKW || source == RadioStation.piWelt
+    }
+    var isRecording: Bool { return source == RadioStation.recording }
 }
 
 // MARK: - Balkenanzeige
@@ -458,8 +563,13 @@ final class PiScanScreen: ScreenView {
         progress.showsKnob = false
         progress.showsFill = true
         [icon, titleLabel, messageLabel, progress, foundLabel].forEach(addSubview)
-        titleLabel.text = band == "dab" ? L("DAB+-Suchlauf") : L("UKW-Suchlauf")
-        messageLabel.text = L("Stick wird auf Radio geschaltet…")
+        if PiRadio.isWelt {
+            titleLabel.text = band == "welt" ? L("Suche auf Kurzwelle") : L("Sendersuche")
+            messageLabel.text = L("Suche startet…")
+        } else {
+            titleLabel.text = band == "dab" ? L("DAB+-Suchlauf") : L("UKW-Suchlauf")
+            messageLabel.text = L("Stick wird auf Radio geschaltet…")
+        }
         showsToolbar = true
         applyPalette()
     }
@@ -504,7 +614,7 @@ final class PiScanScreen: ScreenView {
 
     /// Zurück während eines DAB+-Suchlaufs bricht ihn ab.
     override func menuPressed() -> Bool {
-        if !finished && band == "dab" { PiRadio.cancelScan() }
+        if !finished && (band == "dab" || PiRadio.isWelt) { PiRadio.cancelScan() }
         afterScan()
         return false
     }
@@ -577,28 +687,10 @@ final class PiScanScreen: ScreenView {
 // MARK: - Menüs
 
 extension Menus {
-    /// Weltradio: der eigene Radio-Dienst auf dem Pi (Port 8120, ohne SDR-Zentrale, ohne PIN).
-    /// Wählt ihn als aktuellen Pi; danach gelten DAB+/UKW für Weltradio.
-    static func weltRadio() -> MenuScreen {
-        PiRadio.address = PiRadio.weltradio.address
-        return MenuScreen(title: "Weltradio") {
-            var items: [MenuItem] = []
-            items.append(MenuItem("DAB+")
-                .withSubtitle(L("Digitalradio über den") + " Weltradio")
-                .withIcon(Icons.settingsIcon(Icons.radio))
-                .onSelect { $0.push(dabRadio()) })
-            items.append(MenuItem(L("UKW"))
-                .withSubtitle(L("FM über den") + " Weltradio")
-                .withIcon(Icons.settingsIcon(Icons.radio))
-                .onSelect { $0.push(fmRadio()) })
-            return items
-        }
-    }
-
     /// DAB+: Suchlauf, alle Sender (bestes Signal zuerst), Kanäle (bestes Signal zuerst).
     static func dabRadio() -> MenuScreen {
         let screen = MenuScreen(title: "DAB+") {
-            var items: [MenuItem] = PiRadio.hasFixedList ? [] : [scanItem(band: "dab")]
+            var items: [MenuItem] = [scanItem(band: "dab")]
             items += PiRadio.stations.map { (s: RadioStation) -> MenuItem in
                 piItem(s, signal: PiRadio.listSignal(for: s), icon: Icons.star).asPinned()
             }
@@ -649,7 +741,14 @@ extension Menus {
     /// UKW: Suchlauf und alle gefundenen Frequenzen, stärkste zuerst.
     static func fmRadio() -> MenuScreen {
         let screen = MenuScreen(title: L("UKW")) {
-            var items: [MenuItem] = PiRadio.hasFixedList ? [] : [scanItem(band: "fm")]
+            var items: [MenuItem] = [scanItem(band: "fm")]
+            if PiRadio.isWelt {
+                items.append(MenuItem(L("Frequenz von Hand"))
+                    .withSubtitle(L("87,5 bis 108 MHz"))
+                    .withIcon(Icons.settingsIcon(Icons.sliders))
+                    .asPinned()
+                    .onSelect { $0.push(TunerScreen(fm: true)) })
+            }
             guard let list = PiRadio.lastStations else {
                 items.append(loadingItem())
                 return items
@@ -688,6 +787,10 @@ extension Menus {
                     .withDetail { (PiRadio.pin ?? "").isEmpty ? (PiRadio.needsPin ? L("Fehlt") : L("Aus")) : "••••" }
                     .withAccessory(.none)
                     .onSelect { host in
+                        if PiRadio.isWelt {
+                            host.askForWeltLogin { (host.topScreen as? MenuScreen)?.reload() }
+                            return
+                        }
                         host.askForPin { pin in
                             PiRadio.pin = pin
                             (host.topScreen as? MenuScreen)?.reload()
@@ -734,10 +837,17 @@ extension Menus {
         }
     }
 
-    private static func scanItem(band: String) -> MenuItem {
+    static func scanItem(band: String) -> MenuItem {
+        let hint: String
+        if band == "welt" {
+            hint = L("Lang-, Mittel- und Kurzwelle, abends am besten")
+        } else if PiRadio.isWelt {
+            hint = L("DAB+ und UKW, dauert einige Minuten")
+        } else {
+            hint = band == "dab" ? L("Alle DAB+-Kanäle, dauert einige Minuten") : L("UKW-Band, ca. 30 Sekunden")
+        }
         return MenuItem(L("Suchlauf starten"))
-            .withSubtitle(PiRadio.hostName + " · " + (band == "dab" ? L("Alle DAB+-Kanäle, dauert einige Minuten")
-                                                                  : L("UKW-Band, ca. 30 Sekunden")))
+            .withSubtitle(PiRadio.hostName + " · " + hint)
             .withIcon(Icons.settingsIcon(Icons.reset))
             .withAccessory(.none)
             .asPinned()
@@ -746,12 +856,12 @@ extension Menus {
             }
     }
 
-    private static func loadingItem() -> MenuItem {
+    static func loadingItem() -> MenuItem {
         if let e = PiRadio.lastError { return MenuItem(e).asDisabled() }
         return MenuItem(L("Senderliste wird geladen…")).asDisabled()
     }
 
-    private static func piItem(_ s: RadioStation, signal: PiRadio.Signal?,
+    static func piItem(_ s: RadioStation, signal: PiRadio.Signal?,
                                icon: @escaping (CGRect) -> UIBezierPath) -> MenuItem {
         return MenuItem(s.name)
             .withSubtitle(s.region)

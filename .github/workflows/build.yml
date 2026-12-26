@@ -48,6 +48,13 @@ jobs:
           zip -qry iPod2Phone.ipa Payload
           ls -lh iPod2Phone.ipa
 
+      - name: Weltempfänger-Server packen (Radio-Dienst + Webseite für den Raspberry Pi)
+        run: |
+          cp -R server/weltempfaenger weltempfaenger-server
+          chmod +x weltempfaenger-server/install.sh weltempfaenger-server/remove.sh
+          COPYFILE_DISABLE=1 tar czf weltempfaenger-server.tar.gz weltempfaenger-server
+          tar tzf weltempfaenger-server.tar.gz
+
       - uses: actions/upload-artifact@v4
         with:
           name: iPod2Phone-ipa
@@ -64,10 +71,10 @@ jobs:
           CODENAME=$(sed -n 's/.*static let codename = "\(.*\)".*/\1/p' iPod2Phone/Settings.swift)
           TITLE="iPod2Phone $GITHUB_REF_NAME${CODENAME:+ „${CODENAME}“}"
           if [ -f "$NOTES" ]; then
-            gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa \
+            gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa weltempfaenger-server.tar.gz \
               --title "$TITLE" --notes-file "$NOTES"
           else
-            gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa \
+            gh release create "$GITHUB_REF_NAME" iPod2Phone.ipa weltempfaenger-server.tar.gz \
               --title "$TITLE" \
               --notes "Unsignierte IPA für iOS 12+. Installation z. B. mit Sideloadly oder AltStore (signiert mit deiner Apple-ID)."
           fi

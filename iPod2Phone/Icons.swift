@@ -478,6 +478,32 @@ enum Icons {
         return p
     }
 
+    /// Aufnahme: Punkt im Ring (gefüllt).
+    static func record(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath(ovalIn: r)
+        p.append(UIBezierPath(ovalIn: r.insetBy(dx: r.width * 0.1, dy: r.height * 0.1)).reversing())
+        p.append(UIBezierPath(ovalIn: r.insetBy(dx: r.width * 0.24, dy: r.height * 0.24)))
+        return p
+    }
+
+    /// Sendemast mit Wellen (Kurzwelle, Amateurfunk).
+    static func antenna(in r: CGRect) -> UIBezierPath {
+        let p = UIBezierPath()
+        let c = CGPoint(x: r.midX, y: r.minY + r.height * 0.36)
+        p.move(to: c)
+        p.addLine(to: CGPoint(x: r.midX - r.width * 0.2, y: r.maxY))
+        p.move(to: c)
+        p.addLine(to: CGPoint(x: r.midX + r.width * 0.2, y: r.maxY))
+        for f in [0.24, 0.46] as [CGFloat] {
+            let rad = r.width * f
+            for a in [0, CGFloat.pi] {
+                p.move(to: CGPoint(x: c.x + rad * cos(a - .pi / 4), y: c.y + rad * sin(a - .pi / 4)))
+                p.addArc(withCenter: c, radius: rad, startAngle: a - .pi / 4, endAngle: a + .pi / 4, clockwise: true)
+            }
+        }
+        return p
+    }
+
     // MARK: Rendering
 
     /// Rendert einen Pfad als Template-Bild (Farbe kommt über tintColor).
@@ -521,6 +547,8 @@ enum Icons {
     static let coverFlowImage = image(size: CGSize(width: 26, height: 18), coverFlow)
     static let shuffleImage = image(size: CGSize(width: 24, height: 20), stroke: 2, shuffle)
     static let repeatImage = image(size: CGSize(width: 24, height: 20), stroke: 2, repeatIcon)
+    static let recordImage = image(size: CGSize(width: 22, height: 22), record)
+    static let slidersImage = image(size: CGSize(width: 22, height: 22), stroke: 1.8, sliders)
     static let quoteImage = textImage("\u{201D}", size: CGSize(width: 24, height: 24), font: UIFont.systemFont(ofSize: 34, weight: .heavy))
 
     /// Wiederholen "Eins": Wiederholen-Symbol mit einer 1 darin (wie beim iPod).

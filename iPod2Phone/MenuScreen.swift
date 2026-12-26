@@ -49,6 +49,8 @@ struct MenuItem {
 final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
     /// Liste bei jedem Erscheinen neu laden (Hauptmenü, Einstellungen).
     var reloadsOnAppear = false
+    /// Bei jedem Erscheinen (z. B. Zustand vom Server neu holen).
+    var onAppear: (() -> Void)?
 
     private let screenTitle: String
     private let provider: () -> [MenuItem]
@@ -141,6 +143,7 @@ final class MenuScreen: ScreenView, UITableViewDataSource, UITableViewDelegate {
         } else {
             tableView.reloadData()
         }
+        onAppear?()
     }
 
     /// Sortierrichtung der Liste (Z–A = absteigend). Gepinnte Einträge bleiben oben.

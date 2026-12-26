@@ -18,6 +18,8 @@ struct RadioStation: Codable, Equatable {
     var mhz: Double? = nil
     /// Name, wie ihn die SDR-Zentrale kennt (DAB+-Label).
     var dabName: String? = nil
+    /// Kurzwelle und Amateurfunk: Betriebsart (am, usb, lsb, cw, nfm); Frequenz steht in `mhz`.
+    var mode: String? = nil
 }
 
 /// Feste Sender + eigene (UserDefaults `radioStations`). Eigene Sender können auch ein Stream aus dem
@@ -53,6 +55,11 @@ enum RadioStations {
     /// Liste, in der ⏮/⏭ blättern: die des laufenden Senders (Internet, DAB+ oder UKW).
     static func neighbours(of s: RadioStation?) -> [RadioStation] {
         guard let s = s, s.isPi else { return all }
+        if s.source == RadioStation.piWelt {
+            let list = PiRadio.lastStations?.welt ?? []
+            let art = list.first { $0.station.id == s.id }?.art ?? "rundfunk"
+            return list.filter { $0.art == art }.map { $0.station }
+        }
         if s.source == RadioStation.piUKW {
             return PiRadio.lastStations?.fm.map { $0.station } ?? [s]
         }
@@ -105,6 +112,8 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     private(set) var errorText: String?
     /// Pi-Sender: Signalstärke live (alle 3 s von der SDR-Zentrale).
     private(set) var signal: PiRadio.Signal?
+    /// Pi-Sender: letzter Zustand vom Server (Zuhörer, Aufnahme).
+    private(set) var info: PiRadio.Status?
     /// Der Stick am Pi ist gerade für uns auf Radio geschaltet (beim Beenden zurückgeben).
     private var holdsPiStick = false
     private var infoTimer: Timer?
@@ -113,6 +122,14 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     private var player: AVPlayer?
     private var statusObservation: NSKeyValueObservation?
     private var itemObservation: NSKeyValueObservation?
+    private var endObserver: NSObjectProtocol?
+
+    /// Aufnahme: Position und Länge in Sekunden.
+    var recordingPosition: (current: Double, duration: Double)? {
+        guard station?.isRecording == true, let p = player, let item = p.currentItem else { return nil }
+        let d = item.duration.seconds, t = p.currentTime().seconds
+        return (t.isFinite ? max(0, t) : 0, d.isFinite ? max(0, d) : 0)
+    }
 
     var isActive: Bool { return station != nil }
     var isPlaying: Bool { return state == .playing || state == .connecting }
@@ -125,7 +142,12 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     func play(_ s: RadioStation) {
         guard s.isPi || URL(string: s.url) != nil else { return }
         Player.shared.mp.pause()
-        teardown()
+        // Kurzwelle: Liegt die neue Frequenz dicht daneben, stellt der Server ohne Pause um – Ton so lange weiterlaufen lassen.
+        let keep = s.source == RadioStation.piWelt && station?.source == RadioStation.piWelt && player != nil && state == .playing
+        if !keep {
+            teardown()
+            info = nil
+        }
         if holdsPiStick && !s.isPi {
             PiRadio.release()
             holdsPiStick = false
@@ -134,7 +156,7 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
         streamTitle = nil
         errorText = nil
         signal = nil
-        state = .connecting
+        if !keep { state = .connecting }
         playToken += 1
         let token = playToken
 
@@ -143,16 +165,33 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
             return
         }
         changed()
-        // Pi: erst Stick umschalten und Sender einstellen, dann den Stream der Zentrale abspielen.
+        tunePi(s, token: token, keep: keep, retries: 2)
+    }
+
+    /// Pi: erst Stick umschalten und Sender einstellen, dann den Stream abspielen.
+    private func tunePi(_ s: RadioStation, token: Int, keep: Bool, retries: Int) {
         PiRadio.tune(s) { [weak self] result in
             guard let self = self else { return }
             if case .success = result { self.holdsPiStick = true }   // Stick gehört uns – auch wenn inzwischen abgebrochen
             guard self.playToken == token, self.station?.id == s.id else { return }
             switch result {
-            case .success(let url):
-                self.startStream(url)
+            case .success(let tuned):
+                if !keep || !tuned.seamless || self.player == nil {
+                    self.teardown()
+                    self.state = .connecting
+                    self.startStream(tuned.url)
+                }
                 self.startInfoPolling()
             case .failure(let f):
+                if f.code == 429 && retries > 0 {
+                    // Der Weltempfänger lässt nur alle 4 s umschalten: kurz warten, außer es wurde schon weitergedreht.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 4.2) { [weak self] in
+                        guard let self = self, self.playToken == token else { return }
+                        self.tunePi(s, token: token, keep: keep, retries: retries - 1)
+                    }
+                    return
+                }
+                self.teardown()
                 self.state = .failed
                 self.errorText = f.message
                 self.changed()
@@ -161,7 +200,10 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     }
 
     private func startStream(_ url: URL) {
-        let item = AVPlayerItem(url: url)
+        // Weltempfänger mit PIN: die Anmeldung (Cookie) muss auch beim Stream dabei sein.
+        let cookies = HTTPCookieStorage.shared.cookies(for: url) ?? []
+        let asset = AVURLAsset(url: url, options: cookies.isEmpty ? nil : [AVURLAssetHTTPCookiesKey: cookies])
+        let item = AVPlayerItem(asset: asset)
         let output = AVPlayerItemMetadataOutput(identifiers: nil)
         output.setDelegate(self, queue: .main)
         item.add(output)
@@ -185,6 +227,16 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
             }
         }
         player = p
+        if station?.isRecording == true {
+            endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item,
+                                                                 queue: .main) { [weak self] _ in
+                guard let self = self else { return }
+                self.player?.pause()
+                self.player?.seek(to: .zero)
+                self.state = .paused
+                self.changed()
+            }
+        }
         try? AVAudioSession.sharedInstance().setActive(true, options: [])
         p.play()
         changed()
@@ -193,6 +245,19 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     /// Anhalten/Fortsetzen. Fortsetzen verbindet neu – bei Live-Radio gibt es nichts nachzuholen.
     func togglePlay() {
         guard let s = station else { return }
+        if s.isRecording, let p = player, state != .failed {
+            // Aufnahme: an derselben Stelle weiter.
+            if isPlaying {
+                p.pause()
+                state = .paused
+            } else {
+                Player.shared.mp.pause()
+                p.play()
+                state = .playing
+            }
+            changed()
+            return
+        }
         if isPlaying {
             playToken += 1
             teardown()
@@ -213,6 +278,7 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
             holdsPiStick = false
         }
         station = nil
+        info = nil
         signal = nil
         errorText = nil
         streamTitle = nil
@@ -222,6 +288,15 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
 
     /// Nächster / vorheriger Sender (⏭ / ⏮ während Radio läuft).
     func step(_ delta: Int) {
+        if station?.isRecording == true {
+            // Aufnahme: 15 Sekunden vor oder zurück.
+            guard let pos = recordingPosition, pos.duration > 0 else { return }
+            let target = max(0, min(pos.duration - 1, pos.current + Double(delta) * 15))
+            player?.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { [weak self] _ in
+                DispatchQueue.main.async { self?.changed() }
+            }
+            return
+        }
         let list = RadioStations.neighbours(of: station)
         guard !list.isEmpty else { return }
         let i = station.flatMap { s in list.firstIndex { $0.id == s.id } } ?? 0
@@ -233,6 +308,8 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
         infoTimer = nil
         statusObservation = nil
         itemObservation = nil
+        if let o = endObserver { NotificationCenter.default.removeObserver(o) }
+        endObserver = nil
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
@@ -241,25 +318,48 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     /// Pi: Signal und Lauftext regelmäßig abfragen.
     private func startInfoPolling() {
         infoTimer?.invalidate()
-        let poll = { [weak self] in
-            PiRadio.status { info in
-                guard let self = self, self.station?.isPi == true, self.state != .paused, let info = info else { return }
-                if !info.radio {
-                    // Jemand anderes hat den Stick übernommen (Weboberfläche, andere Betriebsart).
-                    self.signal = nil
-                    self.errorText = L("Stick wird anders genutzt")
-                    self.state = .failed
-                    self.teardown()
-                    self.changed()
-                    return
-                }
-                self.signal = info.signal
-                if let t = info.text { self.streamTitle = t }
+        pollInfo()
+        infoTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.pollInfo() }
+    }
+
+    private func pollInfo() {
+        let token = playToken
+        PiRadio.status { [weak self] info in
+            guard let self = self, self.playToken == token, self.station?.isPi == true, self.state != .paused,
+                  let info = info else { return }
+            self.info = info
+            if !info.radio {
+                // Jemand anderes hat den Stick übernommen (Weboberfläche, andere Betriebsart) oder der Empfang brach ab.
+                self.signal = nil
+                self.errorText = info.error.isEmpty ? L("Stick wird anders genutzt") : info.error
+                self.state = .failed
+                self.teardown()
                 self.changed()
+                return
             }
+            self.signal = info.signal
+            // Kurzwelle/Amateurfunk: Text ist nur der Hinweis der Rauschsperre und verschwindet wieder.
+            if info.text != nil || self.station?.source == RadioStation.piWelt { self.streamTitle = info.text }
+            self.changed()
         }
-        poll()
-        infoTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in poll() }
+    }
+
+    /// Weltempfänger: Aufnahme starten oder beenden. `completion` bekommt den Text für die Einblendung.
+    func toggleRecording(_ completion: @escaping (String) -> Void) {
+        let start = info?.recordingSince == nil
+        PiRadio.record(start) { [weak self] result in
+            switch result {
+            case .failure(let f):
+                completion(f.message)
+            case .success(let file):
+                if start {
+                    completion(L("Aufnahme läuft, 15 Sekunden rückwirkend"))
+                } else {
+                    completion(file.isEmpty ? L("Aufnahme beendet") : L("Gespeichert") + ": " + file)
+                }
+            }
+            self?.pollInfo()
+        }
     }
 
     private func changed() {
@@ -291,10 +391,14 @@ final class RadioPlayer: NSObject, AVPlayerItemMetadataOutputPushDelegate {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: streamTitle ?? s.name,
             MPMediaItemPropertyArtist: s.name,
-            MPNowPlayingInfoPropertyIsLiveStream: true,
+            MPNowPlayingInfoPropertyIsLiveStream: !s.isRecording,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
         ]
         if let region = s.region { info[MPMediaItemPropertyAlbumTitle] = region }
+        if let pos = recordingPosition {
+            info[MPMediaItemPropertyPlaybackDuration] = pos.duration
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = pos.current
+        }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
@@ -358,6 +462,12 @@ final class RadioScreen: ScreenView {
     private let speakerLow = UIImageView(image: Icons.image(size: CGSize(width: 12, height: 12), Icons.speaker))
     private let speakerHigh = UIImageView(image: Icons.image(size: CGSize(width: 16, height: 12), Icons.speakerLoud))
     private var timer: Timer?
+    /// Weltempfänger: Aufnehmen und Frequenz von Hand (oben in der Leiste).
+    private let recordButton = ActionButton(image: Icons.recordImage)
+    private let tuneButton = ActionButton(image: Icons.slidersImage)
+    private var toolbarKey = ""
+    private var knownRecordingID: Int?
+    private var ticks = 0
 
     private static let playImage = Icons.image(size: CGSize(width: 30, height: 30), Icons.play)
     private static let stopImage = Icons.image(size: CGSize(width: 30, height: 30)) { r in
@@ -390,6 +500,11 @@ final class RadioScreen: ScreenView {
         prevButton.handler = { RadioPlayer.shared.step(-1) }
         nextButton.handler = { RadioPlayer.shared.step(1) }
         playButton.handler = { RadioPlayer.shared.togglePlay() }
+        recordButton.activeColor = UIColor(red: 0.95, green: 0.2, blue: 0.2, alpha: 1)
+        recordButton.handler = { [weak self] in self?.toggleRecording() }
+        tuneButton.handler = { [weak self] in
+            self?.host?.push(TunerScreen(fm: RadioPlayer.shared.station?.source == RadioStation.piUKW))
+        }
         slider.showsKnob = true
         slider.showsFill = true
         let pan = UIPanGestureRecognizer(target: self, action: #selector(sliderTouched(_:)))
@@ -417,6 +532,10 @@ final class RadioScreen: ScreenView {
         timer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             self.slider.value = CGFloat(self.volume.volume)
+            // Laufzeit der Aufnahme mitzählen.
+            self.ticks += 1
+            let radio = RadioPlayer.shared
+            if self.ticks % 3 == 0 && (radio.station?.isRecording == true || radio.info?.recordingSince != nil) { self.refresh() }
         }
     }
 
@@ -454,12 +573,16 @@ final class RadioScreen: ScreenView {
         titleLabel.text = radio.streamTitle
         switch radio.state {
         case .connecting: statusLabel.text = L("Verbinde…")
-        case .playing: statusLabel.text = L("Live")
+        case .playing: statusLabel.text = liveText
         case .paused: statusLabel.text = L("Angehalten")
         case .failed: statusLabel.text = radio.errorText ?? L("Sender nicht erreichbar")
         case .stopped: statusLabel.text = L("Kein Sender gewählt")
         }
-        liveDot.isHidden = radio.state != .playing
+        if let pos = radio.recordingPosition, radio.state == .playing || radio.state == .paused {
+            statusLabel.text = "\(Stopwatch.short(pos.current)) / \(Stopwatch.short(pos.duration))"
+        }
+        liveDot.isHidden = radio.state != .playing || s?.isRecording == true
+        refreshToolbar()
         if let sig = radio.signal {
             bars.bars = sig.bars
             signalLabel.text = "\(sig.label) \(PiRadio.format(sig.db)) dB"
@@ -472,6 +595,46 @@ final class RadioScreen: ScreenView {
         playButton.setIcon(radio.isPlaying ? RadioScreen.stopImage : RadioScreen.playImage)
         slider.value = CGFloat(volume.volume)
         setNeedsLayout()
+    }
+
+    /// "Live", bei mehreren mit Zuhörerzahl (ein Umschalten gilt für alle), beim Aufnehmen mit Laufzeit.
+    private var liveText: String {
+        guard let info = RadioPlayer.shared.info else { return L("Live") }
+        if let since = info.recordingSince {
+            return L("Aufnahme") + " " + Stopwatch.short(max(0, Date().timeIntervalSince(since)))
+        }
+        return info.listeners > 1 ? "\(L("Live")) · \(info.listeners) \(L("Zuhörer"))" : L("Live")
+    }
+
+    private func refreshToolbar() {
+        let radio = RadioPlayer.shared
+        let pi = radio.station?.isPi == true
+        let info = pi ? radio.info : nil
+        let canRecord = info?.canRecord == true && radio.isPlaying
+        let canTune = pi && PiRadio.isWelt && radio.station?.source != RadioStation.piDAB
+        recordButton.isActive = info?.recordingSince != nil
+        let key = "\(canRecord)-\(canTune)"
+        if key != toolbarKey {
+            toolbarKey = key
+            toolbar.setButtons(right: (canTune ? [tuneButton] : []) + (canRecord ? [recordButton] : []))
+        }
+        // Von selbst beendet (Speicher voll, umgeschaltet, 3 Stunden): Grund einmal anzeigen.
+        if let i = info {
+            if let known = knownRecordingID, known != i.lastRecordingID, !i.lastRecordingReason.isEmpty {
+                host?.showToast(i.lastRecordingReason)
+            }
+            knownRecordingID = i.lastRecordingID
+        }
+    }
+
+    private func toggleRecording() {
+        RadioPlayer.shared.toggleRecording { [weak self] text in self?.host?.showToast(text) }
+    }
+
+    /// Mitte halten = Aufnahme starten / beenden (Weltradio).
+    override func centerHeld() {
+        guard RadioPlayer.shared.info?.canRecord == true, RadioPlayer.shared.isPlaying else { return }
+        toggleRecording()
     }
 
     @objc private func sliderTouched(_ g: UIGestureRecognizer) {
@@ -587,9 +750,9 @@ extension Menus {
                     .withIcon(Icons.settingsIcon(Icons.globe))
                     .onSelect { $0.push(internetRadio()) },
                 MenuItem("Weltradio")
-                    .withSubtitle(L("DAB+ und UKW aus Lübeck, ohne PIN"))
+                    .withSubtitle(L("DAB+, UKW, Kurzwelle, Amateurfunk, Aufnahmen"))
                     .withIcon(Icons.settingsIcon(Icons.globe))
-                    .withDetail { PiRadio.hasFixedList ? "✓" : nil }
+                    .withDetail { PiRadio.isWelt ? "✓" : nil }
                     .onSelect { $0.push(weltRadio()) },
                 MenuItem("DAB+")
                     .withSubtitle(L("Digitalradio über den") + " " + PiRadio.hostName)

@@ -74,6 +74,8 @@ final class ActionButton: UIButton {
     var handler: (() -> Void)?
     var isActive = false { didSet { applyTint() } }
     var idleColor: UIColor = .gray { didSet { applyTint() } }
+    /// Andere Farbe als die Systemfarbe, wenn aktiv (Aufnahme: rot).
+    var activeColor: UIColor? { didSet { applyTint() } }
     /// Tastfläche über den sichtbaren Rahmen hinaus vergrößern.
     var hitMargin: CGSize = .zero
 
@@ -96,7 +98,7 @@ final class ActionButton: UIButton {
     }
 
     private func applyTint() {
-        tintColor = isActive ? Palette.accent : idleColor
+        tintColor = isActive ? (activeColor ?? Palette.accent) : idleColor
     }
 
     @objc private func fire() {

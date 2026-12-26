@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weltempfänger</title>
+<style>
+  :root { --bg:#0d0f12; --card:#171a20; --line:#262b34; --text:#e8ebf0; --dim:#8b93a1; --acc:#3d9bff; --ok:#3ecf6e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 -apple-system,Segoe UI,Roboto,sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:16px 16px 48px; }
+  h1 { font-size:22px; margin:8px 0 2px; }
+  .sub { color:var(--dim); font-size:14px; margin-bottom:16px; }
+  .player { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  .now { font-size:20px; font-weight:600; min-height:28px; }
+  .text { color:var(--dim); min-height:22px; margin-top:2px; font-size:15px; }
+  .row { display:flex; align-items:center; gap:12px; margin-top:12px; }
+  button { font:inherit; color:var(--text); background:#222733; border:1px solid var(--line); border-radius:10px; padding:10px 14px; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.play { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; min-width:110px; }
+  .bars { display:flex; align-items:flex-end; gap:2px; height:18px; }
+  .bars i { width:4px; background:#2c3340; border-radius:1px; }
+  .bars i.on { background:var(--ok); }
+  .sig { display:flex; align-items:flex-end; gap:8px; color:var(--dim); font-weight:400; font-size:13px; }
+  .group h2 { display:flex; justify-content:space-between; }
+  .meta { color:var(--dim); font-size:13px; margin-left:auto; text-align:right; }
+  .msg { margin-top:10px; font-size:14px; color:#ffb454; min-height:20px; }
+  .tabs { display:flex; gap:8px; margin-bottom:10px; }
+  .tabs button.on { border-color:var(--acc); background:#1b2a40; }
+  .group { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:12px; overflow:hidden; }
+  .group h2 { margin:0; padding:10px 14px; font-size:13px; font-weight:600; color:var(--dim); border-bottom:1px solid var(--line); text-transform:uppercase; letter-spacing:.04em; }
+  .st { display:flex; justify-content:space-between; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; }
+  .st:last-child { border-bottom:0; }
+  .st.cur { color:var(--acc); font-weight:600; }
+  .st small { color:var(--dim); font-weight:400; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.rec.on { background:#5a1d22; border-color:#ff5a64; }
+  .tabs { flex-wrap:wrap; }
+  .st.auf { align-items:center; gap:10px; padding:8px 14px; }
+  .st.auf a { color:var(--text); flex:1; overflow-wrap:anywhere; }
+  .st.auf button { padding:6px 10px; font-size:14px; }
+  #dreh { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  #dreh .row:first-child { margin-top:0; }
+  #dreh .row { flex-wrap:wrap; gap:8px; }
+  #dreh input, #dreh select { font:inherit; color:var(--text); background:#0f1216; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  #dreh input { width:130px; }
+  #spektrum { display:block; width:100%; height:110px; margin-top:12px; background:#0f1216; border-radius:8px; cursor:crosshair; }
+  .hinweis { color:var(--dim); font-size:13px; margin-top:8px; }
+  .karte { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  .karte h2 { margin:0 0 4px; font-size:18px; }
+  .karte label { display:block; margin-top:12px; font-size:14px; color:var(--dim); }
+  .karte input { display:block; width:100%; margin-top:4px; font:inherit; color:var(--text); background:#0f1216; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .link { background:none; border:0; padding:6px 0; color:var(--acc); font-size:14px; }
+  [hidden] { display:none !important; }
+  footer { color:var(--dim); font-size:12px; margin-top:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📻 Weltempfänger</h1>
+  <div class="sub">Live-Empfang per SDR-Stick: DAB+, UKW, Kurzwelle und Amateurfunk. Alle hören denselben Sender.</div>
+
+  <form class="karte" id="login" hidden>
+    <h2 id="loginTitel">Bitte anmelden</h2>
+    <label><span id="loginText">PIN</span><input id="loginWort" type="password" autocomplete="current-password"></label>
+    <div class="msg" id="loginMsg"></div>
+    <button class="play">Anmelden</button>
+  </form>
+
+  <div id="app" hidden>
+  <div class="player">
+    <div class="now" id="now">Kein Sender</div>
+    <div class="text" id="text"></div>
+    <div class="row">
+      <button class="play" id="play">▶ Hören</button>
+      <button class="rec" id="rec" disabled>● Aufnehmen</button>
+      <div class="bars" id="bars"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:14px"></i><i style="height:18px"></i></div>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="msg" id="msg"></div>
+    <audio id="audio" preload="none"></audio>
+  </div>
+
+  <div class="tabs">
+    <button data-tab="dab" class="on">DAB+</button>
+    <button data-tab="fm">UKW</button>
+    <button data-tab="rundfunk">Kurzwelle &amp; AM</button>
+    <button data-tab="funk">Amateurfunk</button>
+    <button data-tab="aufnahmen">Aufnahmen</button>
+    <button id="scan" style="margin-left:auto">Sender suchen</button>
+  </div>
+  <div id="dreh" hidden>
+    <div class="row">
+      <input id="freq" inputmode="decimal" aria-label="Frequenz in kHz" placeholder="z. B. 6070"> <span id="einheit">kHz</span>
+      <select id="mode" aria-label="Betriebsart">
+        <option value="am">AM (Rundfunk)</option><option value="lsb">LSB (Sprechfunk unter 10 MHz)</option>
+        <option value="usb">USB (Sprechfunk über 10 MHz)</option><option value="cw">CW (Morsen)</option><option value="nfm">FM (Sprechfunk 2 m / 70 cm)</option>
+      </select>
+      <button id="go">Einstellen</button>
+    </div>
+    <div class="row" id="schritte"></div>
+    <canvas id="spektrum" width="768" height="220" hidden></canvas>
+    <div class="hinweis" id="hinweis"></div>
+  </div>
+  <div id="list"></div>
+
+  <button class="link" id="zugangAuf" type="button"></button>
+  <form class="karte" id="zugang" hidden>
+    <h2>PIN oder Passwort</h2>
+    <div class="hinweis">Eine PIN mit 4 oder 6 Ziffern, oder ein Passwort mit mindestens 6 Zeichen: Buchstaben, Ziffern, Sonderzeichen.
+      Danach müssen sich alle anderen Geräte einmal anmelden.</div>
+    <label id="altZeile">Bisher<input id="zAlt" type="password" autocomplete="current-password"></label>
+    <label>Neu<input id="zNeu" type="password" autocomplete="new-password" maxlength="64"></label>
+    <label>Neu wiederholen<input id="zNeu2" type="password" autocomplete="new-password" maxlength="64"></label>
+    <div class="msg" id="zMsg"></div>
+    <div class="row"><button class="play">Speichern</button><button type="button" id="zWeg">Schutz entfernen</button><button type="button" id="zZu">Abbrechen</button></div>
+  </form>
+  </div>
+
+  <footer>Der Empfänger ist nur eingeschaltet, solange jemand zuhört. Wer einen Sender wählt, schaltet für alle um.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+let stations = {fm: [], dab: []}, status = {}, tab = 'dab', want = false;
+const kennung = Math.random().toString(36).slice(2) + Date.now().toString(36);   // damit ein Senderwechsel nicht als neuer Zuhörer zählt
+let aufnahmen = [], letzteId = null, hinweis = '', hinweisBis = 0, eingestellt = '';
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) refresh();
+  if (!r.ok) throw Object.assign(new Error(j.detail || ('Fehler ' + r.status)), {code:r.status});
+  return j;
+}
+
+function isCur(s) {
+  const c = status.station; if (!c) return false;
+  if (s.band === 'welt') return c.band === 'welt' && Math.abs(c.freq - s.freq) < 1e-6 && c.mode === s.mode;
+  return s.band === 'fm' ? (c.band === 'fm' && Math.abs(c.freq - s.freq) < 0.05) : (c.band === 'dab' && c.channel === s.channel && c.sid === s.sid);
+}
+
+function render() {
+  const list = $('list'); list.textContent = '';
+  if (tab === 'aufnahmen') return renderAufnahmen(list);
+  const sig = (label, db, stufen) => {          // Balken wie die Netzanzeige am Handy
+    const w = document.createElement('span'); w.className = 'sig';
+    if (db == null) return w;
+    const t = document.createElement('span'); t.textContent = label + ' ' + db.toFixed(0) + ' dB';
+    const b = document.createElement('span'); b.className = 'bars';
+    stufen.forEach((g, i) => { const x = document.createElement('i'); x.style.height = (4 + i * 3.5) + 'px'; if (db >= g) x.className = 'on'; b.appendChild(x); });
+    w.append(t, b); return w;
+  };
+  const mk = (title, items, kopf) => {
+    const g = document.createElement('div'); g.className = 'group';
+    const h = document.createElement('h2'); h.textContent = title; if (kopf) h.appendChild(kopf); g.appendChild(h);
+    items.forEach(s => {
+      const b = document.createElement('button'); b.className = 'st' + (isCur(s) ? ' cur' : '');
+      const n = document.createElement('span'); n.textContent = s.name; b.appendChild(n);
+      if (s.sub) { const m = document.createElement('small'); m.textContent = s.sub; b.appendChild(m); }
+      if (s.band === 'fm') b.appendChild(sig('Pilot', s.db, [6, 12, 18, 24, 30]));
+      if (s.band === 'welt') b.appendChild(sig('Signal', s.db, [10, 15, 20, 30, 40]));
+      b.onclick = () => tune(s); g.appendChild(b);
+    });
+    list.appendChild(g);
+  };
+  if (tab === 'dab') {
+    [...stations.dab].sort((a, b) => (b.snr || 0) - (a.snr || 0)).forEach(e => mk('Kanal ' + e.channel + ' · ' + e.ensemble,
+      e.services.map(s => ({band:'dab', channel:e.channel, sid:s.sid, name:s.name})),
+      sig('SNR', e.snr, [4, 7, 10, 14, 18])));
+  } else if (tab !== 'fm') {
+    const gruppen = new Map();
+    (stations.welt || []).filter(e => e.art === tab).forEach(e => gruppen.set(e.gruppe, [...(gruppen.get(e.gruppe) || []), e]));
+    gruppen.forEach((l, g) => mk(g, l.map(e => {
+      const f = freqText(e.freq);
+      return {band:'welt', freq:e.freq, mode:e.mode, db:e.db, name:e.name, sub:(e.name === f ? '' : f + ' ') + e.mode.toUpperCase()};
+    })));
+  } else {
+    mk('UKW', [...stations.fm].sort((a, b) => (b.pilot || 0) - (a.pilot || 0)).map(e => ({band:'fm', freq:e.freq, db:e.pilot, name:e.name || 'UKW ' + e.freq.toFixed(1).replace('.', ','),
+                                       sub:e.freq.toFixed(1).replace('.', ',') + ' MHz'})));
+  }
+}
+
+function freqText(mhz) {
+  return mhz < 30 ? String(+(mhz * 1000).toFixed(2)).replace('.', ',') + ' kHz' : String(+mhz.toFixed(4)).replace('.', ',') + ' MHz';
+}
+
+function renderAufnahmen(list) {
+  const g = document.createElement('div'); g.className = 'group';
+  const h = document.createElement('h2'); h.textContent = aufnahmen.length ? 'Aufnahmen' : 'Noch keine Aufnahmen'; g.appendChild(h);
+  aufnahmen.forEach(e => {
+    const z = document.createElement('div'); z.className = 'st auf';
+    const a = document.createElement('a'); a.textContent = e.datei.replace(/\.mp3$/, ''); a.href = '/aufnahmen/' + encodeURIComponent(e.datei);
+    a.title = 'Herunterladen';
+    const m = document.createElement('small'); m.textContent = (e.bytes / 1e6).toFixed(1).replace('.', ',') + ' MB';
+    const b = document.createElement('button'); b.textContent = 'Löschen';
+    b.onclick = async () => {
+      if (!confirm('„' + e.datei + '“ löschen?')) return;
+      try { await api('/api/aufnahmen/loeschen', {datei:e.datei}); } catch (x) { $('msg').textContent = x.message; }
+      ladeAufnahmen();
+    };
+    z.append(a, m, b); g.appendChild(z);
+  });
+  list.appendChild(g);
+}
+
+async function ladeAufnahmen() {
+  aufnahmen = (await api('/api/aufnahmen').catch(() => ({aufnahmen}))).aufnahmen;
+  if (tab === 'aufnahmen') render();
+}
+
+// ---- PIN oder Passwort
+let offen = null;                 // null = noch unbekannt
+function zeigeZugang(st) {
+  const zu = !!st.gesperrt;
+  $('login').hidden = !zu; $('app').hidden = zu;
+  $('zugangAuf').hidden = !st.zugang_moeglich;
+  $('zugangAuf').textContent = st.zugang ? '🔒 PIN oder Passwort ändern' : '🔓 PIN oder Passwort vergeben';
+  if (zu) {
+    const pin = st.zugang !== 'passwort';
+    $('loginText').textContent = pin ? 'PIN mit ' + st.zugang.slice(3) + ' Ziffern' : 'Passwort';
+    $('loginWort').inputMode = pin ? 'numeric' : 'text';
+    if (offen !== false) $('loginWort').focus();
+    if (want) { want = false; clearTimeout(neustart); audio.pause(); audio.removeAttribute('src'); audio.load(); $('play').textContent = '▶ Hören'; }
+  }
+  const neu = !zu && offen === false;
+  offen = !zu;
+  return neu;
+}
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  $('loginMsg').textContent = '';
+  try { await api('/api/login', {pin:$('loginWort').value}); $('loginWort').value = ''; await refresh(); }
+  catch (x) { $('loginMsg').textContent = x.message; $('loginWort').select(); }
+};
+function zugangZu() { $('zugang').hidden = true; $('zugang').reset(); $('zMsg').textContent = ''; }
+$('zugangAuf').onclick = () => {
+  if (!$('zugang').hidden) return zugangZu();
+  $('altZeile').hidden = $('zWeg').hidden = !status.zugang;
+  $('zugang').hidden = false; (status.zugang ? $('zAlt') : $('zNeu')).focus();
+};
+$('zZu').onclick = zugangZu;
+async function zugangSetzen(neu) {
+  try {
+    await api('/api/zugang', {alt:$('zAlt').value, neu});
+    zugangZu(); hinweis = neu ? 'PIN oder Passwort gespeichert.' : 'Der Schutz ist entfernt.'; hinweisBis = Date.now() + 8000; refresh();
+  } catch (x) { $('zMsg').textContent = x.message; }
+}
+$('zugang').onsubmit = e => {
+  e.preventDefault();
+  if (!$('zNeu').value) $('zMsg').textContent = 'Bitte eine PIN oder ein Passwort eingeben.';
+  else if ($('zNeu').value !== $('zNeu2').value) $('zMsg').textContent = 'Die beiden Eingaben sind verschieden.';
+  else zugangSetzen($('zNeu').value);
+};
+$('zWeg').onclick = () => { if (confirm('Schutz entfernen? Dann kann jeder im Heimnetz zuhören und umschalten.')) zugangSetzen(''); };
+
+$('rec').onclick = async () => {
+  const an = !status.aufnahme;
+  $('rec').disabled = true;
+  try {
+    const r = await api('/api/aufnahme', {an});
+    hinweis = an ? '' : r.datei ? 'Gespeichert: ' + r.datei : '';
+    if (!an) ladeAufnahmen();
+  } catch (e) { hinweis = e.message; }
+  hinweisBis = Date.now() + 8000;
+  refresh();
+};
+
+// ---- Frequenz von Hand (Kurzwelle und Amateurfunk)
+let drehZeit = 0;
+function drehUkw(mhz, spaeter) {
+  if (mhz >= 87500 && mhz <= 108000) mhz /= 1000;            // jemand hat kHz getippt
+  mhz = Math.round(mhz * 10) / 10;
+  clearTimeout(drehZeit);
+  if (!(mhz >= 87.5 && mhz <= 108)) { $('msg').textContent = 'Bitte eine Frequenz von 87,5 bis 108 MHz eingeben, zum Beispiel 101,5.'; return; }
+  $('freq').value = String(mhz).replace('.', ',');
+  drehZeit = setTimeout(async () => {                         // mehrere Schritte zu einem Wechsel zusammenfassen
+    drehZeit = 0;
+    if (await tune({band:'fm', freq:mhz}) === 429 && tab === 'fm') drehUkw(mhz, 1500);
+  }, spaeter || 0);
+}
+const inWelt = () => tab === 'rundfunk' || tab === 'funk';
+function dreh(khz, mode) {
+  if (!(khz > 0)) { $('msg').textContent = 'Bitte eine Frequenz in kHz eingeben, zum Beispiel 6070.'; return; }
+  const freq = +(khz / 1000).toFixed(5), c = status.station;
+  $('freq').value = +khz.toFixed(2); $('mode').value = mode;
+  tune({band:'welt', freq, mode}, !!(c && c.band === 'welt' && Math.abs(freq - spMitte) <= 0.07));
+}
+const eingabe = () => parseFloat($('freq').value.replace(',', '.'));
+$('go').onclick = () => tab === 'fm' ? drehUkw(eingabe()) : dreh(eingabe(), $('mode').value);
+$('freq').onkeydown = e => { if (e.key === 'Enter') $('go').onclick(); };
+$('mode').onchange = () => { if (status.station && status.station.band === 'welt') $('go').onclick(); };
+[-10, -5, -1, -0.1, 0.1, 1, 5, 10].forEach(d => {
+  const b = document.createElement('button');
+  b.textContent = (d > 0 ? '+' : '−') + String(Math.abs(d)).replace('.', ','); b.dataset.schritt = d;
+  b.onclick = () => tab === 'fm' ? drehUkw(eingabe() + d, 600) : dreh(eingabe() + d, $('mode').value); $('schritte').appendChild(b);
+});
+const SCHRITT = {am:5, usb:0.1, lsb:0.1, cw:0.1, nfm:12.5};
+let spMitte = 0, spBreite = 0.144;
+async function spektrum() {
+  const c = status.station, an = inWelt() && want && c && c.band === 'welt' && !document.hidden;
+  $('spektrum').hidden = !an;
+  $('hinweis').textContent = tab === 'fm' ? 'Frequenz eintippen oder mit den Knöpfen weiterdrehen, auch wenn der Sender nicht in der Liste steht.' : an ? 'Tippe auf eine Spitze, um sie zu hören.' :
+    tab === 'funk' ? 'Funkamateure senden nur zeitweise: einstellen und auf Spitzen im Bild achten.' :
+    'Kurzwelle geht abends am besten. „Sender suchen“ zeigt, was gerade zu hören ist.';
+  if (!an) return;
+  const s = await api('/api/spektrum').catch(() => null);
+  if (!s || !s.db.length) return;
+  spMitte = s.mitte; spBreite = s.breite;
+  const k = $('spektrum'), x = k.getContext('2d'), W = k.width, H = k.height - 24, n = s.db.length;
+  x.clearRect(0, 0, W, k.height);
+  const pos = f => ((f - s.mitte) / s.breite + 0.5) * W;
+  x.fillStyle = 'rgba(255,180,84,.8)'; x.fillRect(pos(s.freq) - 1, 0, 2, H);
+  x.strokeStyle = '#3d9bff'; x.lineWidth = 2; x.beginPath();
+  s.db.forEach((d, i) => x.lineTo((i + 0.5) * W / n, H - 4 - Math.min(d, 60) / 60 * (H - 8)));
+  x.stroke();
+  x.fillStyle = '#8b93a1'; x.font = '18px sans-serif'; x.textAlign = 'center';
+  for (let f = Math.ceil((s.mitte - s.breite / 2) * 50) / 50; f < s.mitte + s.breite / 2; f += 0.02) {
+    if (pos(f) > 40 && pos(f) < W - 40) x.fillText((f * 1000).toFixed(0), pos(f), k.height - 5);
+  }
+}
+$('spektrum').onclick = e => {
+  const r = e.target.getBoundingClientRect(), mode = $('mode').value, g = SCHRITT[mode];
+  let f = Math.max(-0.0699, Math.min(0.0699, ((e.clientX - r.left) / r.width - 0.5) * spBreite)) + spMitte;
+  dreh(Math.round(f * 1000 / g) * g, mode);
+};
+
+async function tune(s, nahtlos) {
+  $('msg').textContent = 'Sender wird eingestellt …';
+  try {
+    await api('/api/tune', {band:s.band, channel:s.channel, sid:s.sid, freq:s.freq, mode:s.mode});
+    $('msg').textContent = '';
+    if (!nahtlos || !want) { want = true; startAudio(); }
+    refresh();
+  } catch (e) { $('msg').textContent = e.message; return e.code; }
+}
+
+function startAudio() {
+  clearTimeout(neustart);
+  audio.pause(); audio.removeAttribute('src'); audio.load();      // alten Strom schließen
+  audio.src = '/stream.mp3?h=' + kennung + '&t=' + Date.now();
+  audio.play().catch(e => { if (e.name !== 'AbortError') $('msg').textContent = 'Zum Abspielen bitte „Hören“ tippen.'; });
+  $('play').textContent = '■ Stopp';
+}
+
+$('play').onclick = () => {
+  if (want) { want = false; audio.pause(); audio.removeAttribute('src'); audio.load(); $('play').textContent = '▶ Hören'; }
+  else if (status.station) { want = true; startAudio(); }
+  else $('msg').textContent = 'Erst einen Sender wählen.';
+};
+let neustart = 0;
+audio.onerror = () => {
+  if (!want || !audio.getAttribute('src')) return;
+  clearTimeout(neustart);
+  neustart = setTimeout(() => { if (want && status.station) startAudio(); }, 3000);
+};
+function freqFuellen() {           // laufende Frequenz übernehmen, aber Eingaben stehen lassen
+  const st = status.station, ukw = tab === 'fm';
+  if (!st || drehZeit || st.band !== (ukw ? 'fm' : 'welt') || (!ukw && !inWelt()) || eingestellt === st.freq + (st.mode || '')) return;
+  eingestellt = st.freq + (st.mode || '');
+  $('freq').value = ukw ? String(st.freq).replace('.', ',') : +(st.freq * 1000).toFixed(2);
+  if (!ukw) $('mode').value = st.mode;
+}
+function zeigeTab(t) {
+  tab = t;
+  document.querySelectorAll('[data-tab]').forEach(b => b.className = b.dataset.tab === t ? 'on' : '');
+  const ukw = t === 'fm';
+  clearTimeout(drehZeit); drehZeit = 0;
+  $('dreh').hidden = !inWelt() && !ukw;
+  $('mode').hidden = ukw; $('einheit').textContent = ukw ? 'MHz' : 'kHz';
+  $('freq').value = ''; $('freq').placeholder = ukw ? 'z. B. 101,5' : 'z. B. 6070'; eingestellt = '';
+  $('freq').setAttribute('aria-label', 'Frequenz in ' + (ukw ? 'MHz' : 'kHz'));
+  document.querySelectorAll('[data-schritt]').forEach(b => { b.hidden = ukw && Math.abs(b.dataset.schritt) > 1; b.title = b.textContent + (ukw ? ' MHz' : ' kHz'); });
+  freqFuellen();
+  $('scan').hidden = !(status.scan || {}).running && (t === 'funk' || t === 'aufnahmen');
+  if (t === 'aufnahmen') ladeAufnahmen();
+  spektrum(); render();
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => zeigeTab(b.dataset.tab));
+
+let suchte = false;
+$('scan').onclick = async () => {
+  if ((status.scan || {}).running) {
+    if (!confirm('Achtung: Sendersuche wirklich abbrechen?\n\nWas sie bisher gefunden hat, geht verloren. Die alte Senderliste bleibt.')) return;
+    try { await api('/api/scan/abbrechen', {}); } catch (e) { $('msg').textContent = e.message; }
+    return refresh();
+  }
+  try { await api('/api/scan', tab === 'rundfunk' ? {was:'welt'} : {}); suchte = true; refresh(); } catch (e) { $('msg').textContent = e.message; }
+};
+
+async function refresh() {
+  try { status = await api('/api/status'); } catch (e) { $('msg').textContent = 'Server nicht erreichbar'; return; }
+  if (zeigeZugang(status)) stations = await api('/api/stations').catch(() => stations);
+  if (status.gesperrt) return;
+  const st = status.station;
+  $('now').textContent = st ? st.name + (status.busy ? ' – Empfang startet …' : '') : 'Kein Sender';
+  $('text').textContent = (status.now && status.now.text) || '';
+  const bars = (status.now && status.now.bars) || 0;
+  [...$('bars').children].forEach((el, i) => el.className = i < bars ? 'on' : '');
+  $('meta').textContent = st ? (status.listeners + ' Zuhörer' + (status.now && status.now.snr != null ? ' · ' + status.now.snr.toFixed(0) + ' dB' : '')) : '';
+  if (status.error) $('msg').textContent = status.error;
+  else if (!st && status.betrieb) $('msg').textContent = 'Der Empfänger ist gerade für etwas anderes belegt (' + status.betrieb + ').';
+  else if (!status.stick) $('msg').textContent = 'Kein Empfänger angeschlossen.';
+  else if ($('msg').textContent && !/wird eingestellt|Zum Abspielen|Erst einen|^Fertig|^Fehler|^Abgebrochen/.test($('msg').textContent)) $('msg').textContent = '';
+  const a = status.aufnahme, l = status.letzte_aufnahme;
+  $('rec').className = 'rec' + (a ? ' on' : '');
+  $('rec').disabled = !a && !status.ready;
+  $('rec').textContent = a ? '■ Aufnahme ' + Math.floor(a.sekunden / 60) + ':' + String(a.sekunden % 60).padStart(2, '0') : '● Aufnehmen';
+  if (l && letzteId !== null && l.id !== letzteId) {
+    if (l.grund) { hinweis = l.grund; hinweisBis = Date.now() + 8000; }
+    ladeAufnahmen();
+  }
+  letzteId = l ? l.id : 0;
+  if (Date.now() < hinweisBis && hinweis) $('msg').textContent = hinweis;
+  freqFuellen();
+  const sc = status.scan || {};
+  $('scan').disabled = !!sc.running && !sc.abbrechbar;
+  $('scan').textContent = sc.running && sc.abbrechbar ? 'Suche abbrechen' : 'Sender suchen';
+  $('scan').hidden = !sc.running && (tab === 'funk' || tab === 'aufnahmen');
+  if (sc.running) { suchte = true; $('msg').textContent = 'Sendersuche ' + sc.pct + ' %: ' + sc.msg; }
+  else if (suchte) { suchte = false; stations = await api('/api/stations').catch(() => stations); $('msg').textContent = sc.msg; }
+  if (want && !st) { want = false; $('play').textContent = '▶ Hören'; }
+  render();
+}
+
+(async () => {
+  await refresh();
+  if (!status.gesperrt) { stations = await api('/api/stations').catch(() => stations); render(); }
+  setInterval(refresh, 3000);
+  setInterval(spektrum, 600);
+})();
+</script>
+</body>
+</html>
