@@ -141,27 +141,29 @@ final class WeatherService {
     func refresh(_ completion: @escaping () -> Void) {
         guard !loading else { return }
         loading = true
-        fetchJSON(PiRadio.baseURL?.appendingPathComponent("api/standort")) { [weak self] json in
+        fetchPi("api/standort") { [weak self] json, reached in
             guard let self = self else { return }
             if let lat = (json?["lat"] as? NSNumber)?.doubleValue, let lon = (json?["lon"] as? NSNumber)?.doubleValue {
                 UserDefaults.standard.set(lat, forKey: "weatherLat")
                 UserDefaults.standard.set(lon, forKey: "weatherLon")
             }
-            self.loadAll(completion)
+            self.loadAll(atHome: reached, completion)
         }
     }
 
-    /// Nur die Station (alle 30 s, solange die Wetter-App offen ist).
+    /// Nur die Station (alle 30 s, solange die Wetter-App offen ist). Antwortet sie nicht mehr (Haus verlassen),
+    /// gelten sofort die DWD-Werte statt der letzten von zu Hause.
     func refreshStation(_ completion: @escaping () -> Void) {
-        fetchJSON(PiRadio.baseURL?.appendingPathComponent("api/wetter/jetzt")) { [weak self] json in
+        fetchPi("api/wetter/jetzt") { [weak self] json, _ in
             guard let self = self, var d = self.data else { return }
-            if let s = json.flatMap(self.parseStation) { d.station = s }
+            d.station = json.flatMap { self.parseStation($0) }
             self.data = d
             completion()
         }
     }
 
-    private func loadAll(_ completion: @escaping () -> Void) {
+    /// `atHome: false` = der Pi antwortet nicht, dann gar nicht erst nach der Station fragen.
+    private func loadAll(atHome: Bool, _ completion: @escaping () -> Void) {
         let c = coordinate
         let group = DispatchGroup()
         var result = data ?? WeatherData()
@@ -184,10 +186,13 @@ final class WeatherService {
             group.leave()
         }
 
-        group.enter()
-        fetchJSON(PiRadio.baseURL?.appendingPathComponent("api/wetter/jetzt")) { [weak self] json in
-            if let s = json.flatMap({ self?.parseStation($0) }) { result.station = s } else { result.station = nil }
-            group.leave()
+        result.station = nil
+        if atHome {
+            group.enter()
+            fetchPi("api/wetter/jetzt") { [weak self] json, _ in
+                if let s = json.flatMap({ self?.parseStation($0) }) { result.station = s }
+                group.leave()
+            }
         }
 
         group.enter()
@@ -389,6 +394,20 @@ final class WeatherService {
             let ok = ((response as? HTTPURLResponse)?.statusCode ?? 0) == 200
             let json = ok ? data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } : nil
             DispatchQueue.main.async { completion(json) }
+        }.resume()
+    }
+
+    /// Anfrage an den Pi im Heimnetz, mit kurzer Wartezeit. `reached` = es kam überhaupt eine Antwort.
+    private func fetchPi(_ path: String, _ completion: @escaping (_ json: [String: Any]?, _ reached: Bool) -> Void) {
+        guard let url = PiRadio.hubURL?.appendingPathComponent(path) else {
+            return DispatchQueue.main.async { completion(nil, false) }
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 4
+        URLSession.shared.dataTask(with: req) { data, response, _ in
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let json = code == 200 ? data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } : nil
+            DispatchQueue.main.async { completion(json, code != 0) }
         }.resume()
     }
 
@@ -839,6 +858,9 @@ final class WeatherScreen: ScreenView, UIScrollViewDelegate {
         let s = WeatherService.shared
         if s.data == nil || s.isStale {
             s.refresh { [weak self] in self?.rebuild() }
+        } else {
+            // Daten sind noch frisch, aber vielleicht sind wir inzwischen nicht mehr zu Hause.
+            s.refreshStation { [weak self] in self?.rebuild() }
         }
         s.loadRadar { [weak self] in self?.radar.reload() }
         rebuild()
@@ -1059,7 +1081,7 @@ final class WeatherScreen: ScreenView, UIScrollViewDelegate {
         tf.dateFormat = "HH:mm"
         var foot = L("Vorhersage, Radar: Deutscher Wetterdienst") + "\n"
         if let st = d.station {
-            foot += L("Wetterstation: Wittboy WS90") + " (\(PiRadio.hostName)) · " + L("vor") + " \(Int(st.age)) s\n"
+            foot += L("Wetterstation: Wittboy WS90") + " (\(PiRadio.hubName)) · " + L("vor") + " \(Int(st.age)) s\n"
         } else {
             foot += L("Wittboy nicht erreichbar – Werte vom DWD") + "\n"
         }
@@ -1332,8 +1354,8 @@ extension Menus {
                     (host.topScreen as? MenuScreen)?.reload()
                 })
             items.append(MenuItem(L("Wetterstation"))
-                .withSubtitle(L("Wittboy WS90 über die SDR-Zentrale"))
-                .withDetail { PiRadio.hostName }
+                .withSubtitle(L("Nur im Heimnetz, unterwegs automatisch DWD"))
+                .withDetail { PiRadio.hubName }
                 .withAccessory(.none)
                 .asDisabled())
             return items

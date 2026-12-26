@@ -46,15 +46,25 @@ enum PiRadio {
             guard newValue != address else { return }
             // Läuft gerade Radio über den bisherigen Pi, bekommt der seinen Stick zurück.
             if RadioPlayer.shared.station?.isPi == true { RadioPlayer.shared.stop() }
+            if !isWelt { UserDefaults.standard.set(address, forKey: "hubAddress") }
             UserDefaults.standard.set(newValue, forKey: addressKey)
             lastError = nil
         }
     }
 
     /// Name des gewählten Pis ("Jannes-Pi", "Lars-Pi") bzw. die eigene Adresse.
-    static var hostName: String {
+    static var hostName: String { return name(of: address) }
+
+    private static func name(of address: String) -> String {
         return hosts.first { $0.address == address }?.name ?? address.replacingOccurrences(of: "http://", with: "")
     }
+
+    /// SDR-Zentrale mit der Wetterstation. Weltradio hat keine Wetterdaten: dann gilt der zuletzt gewählte Pi.
+    private static var hubAddress: String {
+        return isWelt ? UserDefaults.standard.string(forKey: "hubAddress") ?? defaultAddress : address
+    }
+    static var hubURL: URL? { return url(of: hubAddress) }
+    static var hubName: String { return name(of: hubAddress) }
 
     /// PIN der SDR-Zentrale – je Pi eine eigene (im Schlüsselbund, nicht in den Einstellungen).
     static var pin: String? {
@@ -69,7 +79,9 @@ enum PiRadio {
         return "sdrZentralePIN-\(host):\(port)"
     }
 
-    static var baseURL: URL? {
+    static var baseURL: URL? { return url(of: address) }
+
+    private static func url(of address: String) -> URL? {
         var a = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if !a.lowercased().hasPrefix("http") { a = "http://" + a }
         while a.hasSuffix("/") { a.removeLast() }
@@ -424,6 +436,40 @@ enum PiRadio {
 
     static func cancelScan() {
         request("POST", "/api/digitalradio/sdr?action=scancancel", body: [:], auth: true) { _ in }
+    }
+
+    // MARK: Erreichbar? (zu Hause oder unterwegs)
+
+    /// Ergebnis der letzten Prüfung je Adresse; ungeprüft gilt als erreichbar.
+    private static var reachability: [String: Bool] = [:]
+    static func isReachable(_ address: String) -> Bool { return reachability[address] ?? true }
+
+    private static let probeSession: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 4
+        c.timeoutIntervalForResource = 4
+        return URLSession(configuration: c)
+    }()
+
+    /// Fragt kurz nach, ob die Pis antworten. In fremden Netzen kann unter derselben Adresse etwas anderes antworten
+    /// (Router, WLAN-Anmeldeseite), deshalb zählt nur der echte Status. `completion` auf dem Main-Thread.
+    static func probe(_ addresses: Set<String>, completion: @escaping () -> Void) {
+        let group = DispatchGroup()
+        for a in addresses {
+            guard let base = url(of: a), let u = URL(string: base.absoluteString + "/api/digitalradio/sdr?action=status") else {
+                reachability[a] = false
+                continue
+            }
+            group.enter()
+            probeSession.dataTask(with: u) { data, _, _ in
+                let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+                DispatchQueue.main.async {
+                    reachability[a] = json?["radio"] != nil
+                    group.leave()
+                }
+            }.resume()
+        }
+        group.notify(queue: .main, execute: completion)
     }
 
     // MARK: HTTP

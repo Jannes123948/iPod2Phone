@@ -735,7 +735,31 @@ final class RadioScreen: ScreenView {
 
 extension Menus {
     /// Radio: Internetradio, DAB+ und UKW (über den Raspberry Pi), Einstellungen des Pi.
+    /// Antwortet der Pi nicht (unterwegs), ist alles ausgegraut, was ihn braucht. „Raspberry Pi“ bleibt wählbar,
+    /// sonst käme man bei einem ausgeschalteten Pi nicht mehr auf den anderen.
     static func radio() -> MenuScreen {
+        func atHome(_ address: String, _ item: MenuItem) -> MenuItem {
+            return PiRadio.isReachable(address) ? item
+                : item.withSubtitle(L("Nicht erreichbar, geht nur im Heimnetz")).asDisabled()
+        }
+        weak var weakScreen: MenuScreen?
+        var checking = false
+        /// Prüft alle 5 s, solange das Menü zu sehen ist.
+        func check() {
+            checking = true
+            let addresses: Set<String> = [PiRadio.weltAddress, PiRadio.address]
+            let before = addresses.map { PiRadio.isReachable($0) }
+            PiRadio.probe(addresses) {
+                guard let screen = weakScreen, screen.window != nil else {
+                    checking = false
+                    return
+                }
+                if addresses.map({ PiRadio.isReachable($0) }) != before { screen.reload() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    if weakScreen?.window != nil { check() } else { checking = false }
+                }
+            }
+        }
         let screen = MenuScreen(title: L("Radio")) {
             var items: [MenuItem] = []
             if let current = RadioPlayer.shared.station {
@@ -749,19 +773,19 @@ extension Menus {
                     .withSubtitle(L("Über das Internet, überall"))
                     .withIcon(Icons.settingsIcon(Icons.globe))
                     .onSelect { $0.push(internetRadio()) },
-                MenuItem("Weltradio")
+                atHome(PiRadio.weltAddress, MenuItem("Weltradio")
                     .withSubtitle(L("DAB+, UKW, Kurzwelle, Amateurfunk, Aufnahmen"))
                     .withIcon(Icons.settingsIcon(Icons.globe))
                     .withDetail { PiRadio.isWelt ? "✓" : nil }
-                    .onSelect { $0.push(weltRadio()) },
-                MenuItem("DAB+")
+                    .onSelect { $0.push(weltRadio()) }),
+                atHome(PiRadio.address, MenuItem("DAB+")
                     .withSubtitle(L("Digitalradio über den") + " " + PiRadio.hostName)
                     .withIcon(Icons.settingsIcon(Icons.radio))
-                    .onSelect { $0.push(dabRadio()) },
-                MenuItem(L("UKW"))
+                    .onSelect { $0.push(dabRadio()) }),
+                atHome(PiRadio.address, MenuItem(L("UKW"))
                     .withSubtitle(L("FM über den") + " " + PiRadio.hostName)
                     .withIcon(Icons.settingsIcon(Icons.radio))
-                    .onSelect { $0.push(fmRadio()) },
+                    .onSelect { $0.push(fmRadio()) }),
                 MenuItem("Raspberry Pi")
                     .withSubtitle(L("Pi wählen, Adresse, PIN"))
                     .withIcon(Icons.settingsIcon(Icons.sliders))
@@ -770,7 +794,9 @@ extension Menus {
             ]
             return items
         }
+        weakScreen = screen
         screen.reloadsOnAppear = true
+        screen.onAppear = { if !checking { check() } }
         return screen
     }
 

@@ -155,6 +155,8 @@ Modell per `uname` (`iPhoneX,Y`):
 - Radio und Musik schließen sich aus (`Player.play/togglePlay` → `RadioPlayer.stop()`); bei aktivem Radio steuern ⏯/⏭/⏮
   das Radio (⏭/⏮ = Sender), `showNowPlaying()` zeigt dann `RadioScreen`. `NSAllowsArbitraryLoadsForMedia` für HTTP-Streams
   (z. B. später Raspberry Pi mit SDR-Stick als eigener Sender – noch offen).
+- Unterwegs (Pi antwortet nicht, `PiRadio.probe`/`isReachable`, 4 s): im Radio-Menü sind Weltradio, DAB+ und UKW ausgegraut
+  (alle 5 s neu geprüft), Internetradio und „Raspberry Pi“ bleiben; Wetter nimmt automatisch DWD (`WeatherService.fetchPi`).
 - Pis per SSH: Schlüssel `~/.ssh/ipod2phone_pi` (root@10.0.10.25 „JannesPI“, root@10.0.0.20 „urbackupraspi“, beide Pi 5 mit
   SDR-Zentrale). Passwörter nirgends speichern. Auf den Pis laufen viele Dienste – nur lesend arbeiten, Stick nicht ungefragt umschalten.
 - Holo: Lichtkegel + 9 Strahlen von der Unterkante (`HoloStage` `beam`/`rays`/`source`), iPod dafür kleiner (Platz unten 8 % H).
